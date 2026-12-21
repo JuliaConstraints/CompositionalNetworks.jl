@@ -1,0 +1,13 @@
+[deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+Chairmarks = "0ca39b1e-fe0b-4e98-acfc-b1656634c4de"
+CompositionalNetworks = "4b67e4b5-442d-4ef5-b760-3f5df3a57537"
+PerfChecker = "6309bf6b-a531-4b08-891e-8ee981e5c424"
+
+[sources]
+CompositionalNetworks = {path = ".."}
+
+[compat]
+BenchmarkTools = "1"
+Chairmarks = "1"
+PerfChecker = "1.2"

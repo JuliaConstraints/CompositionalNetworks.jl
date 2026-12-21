@@ -2,7 +2,12 @@
     import Aqua
     import CompositionalNetworks
 
-    Aqua.test_all(CompositionalNetworks; deps_compat = false)
+    Aqua.test_all(
+        CompositionalNetworks;
+        deps_compat = false,
+        # The fresh-process formatter test exercises this export-only dependency.
+        stale_deps = (ignore = [:JuliaFormatter],),
+    )
 
     @testset "Piracies: CompositionalNetworks" begin
         Aqua.test_piracies(CompositionalNetworks;)

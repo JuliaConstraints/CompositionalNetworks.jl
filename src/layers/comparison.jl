@@ -1,9 +1,23 @@
+"""
+    Comparison
+
+Mutex scalar catalogue with identity; general condition residual; absolute and
+one-sided target/variable-count margins; domain-scaled residual variants; and
+two-value inclusive/strict interval distance maps. Required keywords are selected
+by the operation (`op`, `val`, `vals`, `dom_size`, `numvars`). Domain-scaled maps
+do not validate a positive denominator. Interval maps return a type maximum for
+wrong-length `vals`; the strict interval distance can be zero at a boundary, so
+it is not a strict-feasibility proof. Access callables through `fn`.
+"""
 const Comparison = LayerCore(
     :Comparison,
     true,
     (:(Real),) => Real,
     (
         id = :((x) -> identity(x)),
+        condition_residual = :(
+            (x; op, val) -> CompositionalNetworks._condition_residual(x, val, op)
+        ),
         abs_val = :((x; val) -> abs(x - val)),
         val_minus_var = :((x; val) -> maximum((0, val - x))),
         var_minus_val = :((x; val) -> maximum((0, x - val))),
@@ -20,79 +34,24 @@ const Comparison = LayerCore(
         max_var_minus_numvars = :((x; numvars) -> maximum((x - numvars, 0))),
         vals_minus_var_gele = :(
             (x;
-        vals) -> length(vals) != 2 ? typemax(eltype(x)) :
-                 (
-            vals[1] <= x <= vals[2] ? 0 :
-            minimum((abs(x - vals[1]), abs(x - vals[2])))
-        )
+                vals) ->
+                length(vals) != 2 ? typemax(eltype(x)) :
+                (
+                    vals[1] <= x <= vals[2] ? 0 :
+                    minimum((abs(x - vals[1]), abs(x - vals[2])))
+                )
         ),
         vals_minus_var_gl = :(
             (x;
-        vals) -> length(vals) != 2 ? typemax(eltype(x)) :
-                 (vals[1] < x < vals[2] ? 0 :
-                  minimum((abs(x - vals[1]), abs(x - vals[2]))))
-        )        #        var_minus_val=:((x; vals) -> maximum((0, (x .- vals)...))),        #        euclidean_val=:((x; vals, dom_size) -> x in vals ? 0 : (1 + (abs((length(vals) * x) - sum(vals)) / dom_size))),
-    )
+                vals) ->
+                length(vals) != 2 ? typemax(eltype(x)) :
+                (vals[1] < x < vals[2] ? 0 :
+                 minimum((abs(x - vals[1]), abs(x - vals[2]))))
+        ),        #        var_minus_val=:((x; vals) -> maximum((0, (x .- vals)...))),        #        euclidean_val=:((x; vals, dom_size) -> x in vals ? 0 : (1 + (abs((length(vals) * x) - sum(vals)) / dom_size))),
+    ),
 )
 
 # TODO: Add more operations in comparison
-
-# SECTION - Docstrings to put back/update
-"""
-    co_identity(x)
-Identity function. Already defined in Julia as `identity`, specialized for scalars in the `comparison` layer.
-"""
-
-"""
-    co_abs_diff_var_val(x; val)
-Return the absolute difference between `x` and `val`.
-"""
-
-"""
-    co_var_minus_val(x; val)
-Return the difference `x - val` if positive, `0.0` otherwise.
-"""
-
-"""
-    co_val_minus_var(x; val)
-Return the difference `val - x` if positive, `0.0` otherwise.
-"""
-
-"""
-    co_euclidean_val(x; val, dom_size)
-Compute an euclidean norm with domain size `dom_size`, weighted by `val`, of a scalar.
-"""
-
-"""
-    co_euclidean(x; dom_size)
-Compute an euclidean norm with domain size `dom_size` of a scalar.
-"""
-
-"""
-    co_abs_diff_var_vars(x; nvars)
-Return the absolute difference between `x` and the number of variables `nvars`.
-"""
-
-"""
-    co_var_minus_vars(x; nvars)
-Return the difference `x - nvars` if positive, `0.0` otherwise, where `nvars` denotes the numbers of variables.
-"""
-
-"""
-    co_vars_minus_var(x; nvars)
-Return the difference `nvars - x` if positive, `0.0` otherwise, where `nvars` denotes the numbers of variables.
-"""
-
-"""
-    make_comparisons(param::Symbol)
-
-Generate the comparison functions for the given parameter.
-"""
-
-"""
-    comparison_layer(param = false)
-Generate the layer of transformations functions of the ICN. Iff `param` value is set, also includes all the parametric comparison with that value. The operations are mutually exclusive, that is only one will be selected.
-"""
 
 ## SECTION - Test Items
 # @testitem "Comparison Layer" tags = [:comparison, :layer] begin
