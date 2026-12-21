@@ -6,8 +6,8 @@ const Pointwise = LayerCore(
     (
         id = :((x) -> identity(x)),
         absolute = :((x) -> abs.(x)),
-        positive_part = :((x) -> map(value -> max(zero(value), value), x)),
-    ),
+        positive_part = :((x) -> map(value -> max(zero(value), value), x))
+    )
 )
 
 @testitem "Post-arithmetic pointwise operations stay unary" begin

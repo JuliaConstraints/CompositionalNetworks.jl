@@ -139,7 +139,7 @@ function _routing_parameters(parameters::NamedTuple)
     return join(
         (
             string(key) * "=" * _routing_label(getproperty(parameters, key))
-            for key in sort!(collect(keys(parameters)); by = string)
+        for key in sort!(collect(keys(parameters)); by = string)
         ),
         ", ")
 end
@@ -155,7 +155,7 @@ function symbols(routed::RoutedComposition; simplified::Bool = true)
 end
 
 function code(routed::RoutedComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "RoutedComposition currently supports interpretable :maths output"))
     body = split(code(routed.component, :maths; name = "component", simplified),
@@ -182,9 +182,9 @@ incremental_supported(::RoutedComposition) = false
     @test resolved.pair_vars[1] == 9
     @test resolve_parameters((; vals = InputReference()), x, (;)).vals === x
     @test resolve_parameters((; vals = ParameterReference(:matrix)), x, (; matrix)).vals ===
-        matrix
+          matrix
     @test resolve_parameters((; val = ParameterReference(:matrix, 2, 1)), x, (; matrix)).val ==
-        3
+          3
     @test resolve_parameters((; val = ParameterReference(:condition, 2)), x,
         (; condition = ((<=), 7))).val == 7
     nested = (; condition = ((<=), InputReference(4)),

@@ -10,6 +10,6 @@ makedocs(;
         "Getting started" => "index.md",
         "Previewing moves" => "moves.md",
         "Memory and performance" => "performance.md",
-        "Incremental API" => "reference.md",
-    ],
+        "Incremental API" => "reference.md"
+    ]
 )

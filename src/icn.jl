@@ -48,12 +48,12 @@ function _selected_layer_names(functions, weights, indices, positions, function_
 end
 
 function _selected_operation_names(
-    icn::AbstractICN, compact_weights::AbstractVector{Bool})
+        icn::AbstractICN, compact_weights::AbstractVector{Bool})
     length(compact_weights) == length(icn.weights) || throw(
         DimensionMismatch(
-            "received $(length(compact_weights)) weights for an ICN with " *
-            "$(length(icn.weights)) weights",
-        ),
+        "received $(length(compact_weights)) weights for an ICN with " *
+        "$(length(icn.weights)) weights",
+    ),
     )
     parent_indices = parentindices(icn.weights)[1]
     selected = Vector{Vector{Symbol}}(undef, length(icn.layers))
@@ -83,8 +83,8 @@ function _pipeline_shape_valid(icn::AbstractICN, weights::AbstractVector{Bool})
     for (index, layer) in pairs(icn.layers)
         operations = selected[index]
         if layer.name === :Transformation &&
-            any(op -> op in (:disjoint_pair_differences, :nonzero, :first_equal_position), operations) &&
-            length(operations) != 1
+           any(op -> op in (:disjoint_pair_differences, :nonzero, :first_equal_position), operations) &&
+           length(operations) != 1
             # Data-dependent or reducing shapes cannot share a transformation
             # block with another vector shape. Repetition belongs to the graph.
             return false
@@ -158,8 +158,8 @@ and shape restrictions are not checked here despite the historical name. Empty
 mutex blocks cannot be sampled. Uses the current default random generator.
 """
 function generate_new_valid_weights(
-    layers::AbstractVector,
-    weightlen::Vector{Int},
+        layers::AbstractVector,
+        weightlen::Vector{Int}
 )
     weights = Array{Bool}(undef, sum(weightlen))
     offset = 1
@@ -212,8 +212,8 @@ function apply!(icn::AbstractICN, weights::AbstractVector{Bool})::Bool
 end
 
 function apply!(
-    icn::AbstractICN,
-    weights::AbstractDictionary{<:Integer, Bool},
+        icn::AbstractICN,
+        weights::AbstractDictionary{<:Integer, Bool}
 )::Bool
     length(weights) == length(icn.weights) || throw(DimensionMismatch(
         "received $(length(weights)) weights for an ICN with $(length(icn.weights)) weights"
@@ -236,7 +236,7 @@ end
     @test collect(network.weights) == weights
     @test_throws DimensionMismatch apply!(
         network,
-        Dictionary([1], Bool[true]),
+        Dictionary([1], Bool[true])
     )
 end
 
@@ -281,12 +281,12 @@ one weight is selected, otherwise `nothing`. Uses unchecked indexing into
 aligned metadata; the caller must provide a valid block layout.
 """
 @inline function _only_selected_operation_index(
-    weights,
-    weight_indices,
-    weight_lengths,
-    layer_index::Int,
-    weight_offset::Int,
-    function_offset::Int,
+        weights,
+        weight_indices,
+        weight_lengths,
+        layer_index::Int,
+        weight_offset::Int,
+        function_offset::Int
 )
     selected = 0
     @inbounds for index in 1:weight_lengths[layer_index]
@@ -308,11 +308,11 @@ end
 end
 
 @inline function _evaluate_structural_specialization(
-    layers,
-    weight_view,
-    weight_lengths,
-    x;
-    parameters...,
+        layers,
+        weight_view,
+        weight_lengths,
+        x;
+        parameters...
 )
     length(layers) == 7 || return nothing
     layers[1] === PairedMap || return nothing
@@ -401,7 +401,7 @@ declared output type. Callback/indexing/conversion errors propagate. Selection
 is read on every call because learning changes weights between candidates.
 """
 function _evaluate_selected_layer(layer, weights, indices, positions, function_offset,
-    input; parameters...)
+        input; parameters...)
     if layer.mutex
         for position in positions
             if weights[position]
@@ -440,10 +440,10 @@ workspace. Paired-vector evaluation requires one `vals` item per component.
 Evaluation reads mutable weights/constants and propagates callback errors.
 """
 function evaluate(
-    icn::AbstractICN,
-    config::Configuration;
-    weights_validity = true,
-    parameters...,
+        icn::AbstractICN,
+        config::Configuration;
+        weights_validity = true,
+        parameters...
 )
     if weights_validity
         input = config.x
@@ -466,10 +466,10 @@ function evaluate(
 end
 
 function evaluate(
-    icns::Vector{<:AbstractICN},
-    config::Configuration;
-    weights_validity = trues(length(icns)),
-    parameters...,
+        icns::Vector{<:AbstractICN},
+        config::Configuration;
+        weights_validity = trues(length(icns)),
+        parameters...
 )
     evaluation_output = Array{Float64}(undef, length(icns))
     for (i, icn) in enumerate(icns)
@@ -481,28 +481,28 @@ function evaluate(
 end
 
 function evaluate(
-    icn_validity::Pair{<:AbstractICN, Bool},
-    config::Configuration;
-    parameters...,
+        icn_validity::Pair{<:AbstractICN, Bool},
+        config::Configuration;
+        parameters...
 )
     return evaluate(
         icn_validity[1],
         config;
         weights_validity = icn_validity[2],
         icn_validity[1].constants...,
-        parameters...,
+        parameters...
     )
 end
 
 function evaluate(
-    icns::Vector{Pair{<:AbstractICN, Bool}},
-    config::Configuration;
-    reduction::Symbol = :mean,
-    reduction_op::Function = (==),
-    reduction_val::Integer = 0,
-    reduction_weights = nothing,
-    reduction_workspace = nothing,
-    parameters...,
+        icns::Vector{Pair{<:AbstractICN, Bool}},
+        config::Configuration;
+        reduction::Symbol = :mean,
+        reduction_op::Function = (==),
+        reduction_val::Integer = 0,
+        reduction_weights = nothing,
+        reduction_workspace = nothing,
+        parameters...
 )
     evaluation_output = if isnothing(reduction_workspace)
         Vector{Float64}(undef, length(icns))
@@ -527,7 +527,7 @@ function evaluate(
             config;
             weights_validity = icn_validity[2],
             icn_validity[1].constants...,
-            params[i]...,
+            params[i]...
         )
     end
     return reduce_icn_outputs(
@@ -535,7 +535,7 @@ function evaluate(
         reduction;
         op = reduction_op,
         val = reduction_val,
-        weights = reduction_weights,
+        weights = reduction_weights
     )
 end
 
@@ -555,11 +555,11 @@ Optional non-negative `weights` scale the component errors. They do not change
 the zero set as long as every weight is strictly positive.
 """
 function reduce_icn_outputs(
-    errors::AbstractVector{<:Real},
-    reduction::Symbol;
-    op::Function = (==),
-    val::Integer = 0,
-    weights = nothing,
+        errors::AbstractVector{<:Real},
+        reduction::Symbol;
+        op::Function = (==),
+        val::Integer = 0,
+        weights = nothing
 )
     isempty(errors) && return _empty_reduction(reduction, op, val)
     if !isnothing(weights)
@@ -584,12 +584,12 @@ this form does not materialize every output and can short-circuit existential
 reductions as soon as their value is zero.
 """
 function reduce_icn_outputs(
-    penalty_function::F,
-    values,
-    reduction::Symbol;
-    op::Function = (==),
-    val::Integer = 0,
-    weights = nothing,
+        penalty_function::F,
+        values,
+        reduction::Symbol;
+        op::Function = (==),
+        val::Integer = 0,
+        weights = nothing
 ) where {F}
     isempty(values) && return _empty_reduction(reduction, op, val)
     if !isnothing(weights)
@@ -652,12 +652,12 @@ penalty. Existential and universal quantifiers short-circuit; standard cardinali
 comparisons also stop when the remaining values cannot change the decision.
 """
 function icn_zero_set(
-    penalty_function::F,
-    values,
-    reduction::Symbol;
-    op::Function = (==),
-    val::Integer = 0,
-    weights = nothing,
+        penalty_function::F,
+        values,
+        reduction::Symbol;
+        op::Function = (==),
+        val::Integer = 0,
+        weights = nothing
 ) where {F}
     if !isnothing(weights)
         length(weights) == length(values) || throw(DimensionMismatch(
@@ -693,7 +693,7 @@ remaining items already determine the comparison. Short-circuit supported
 comparisons; after exhaustion call `op` directly. Callback exceptions propagate.
 """
 @inline function _count_zero_set(
-    penalty_function::F, values, op::Function, target::Integer) where {F}
+        penalty_function::F, values, op::Function, target::Integer) where {F}
     successes = 0
     total = length(values)
     decision = _bounded_count_decision(successes, total, op, target)
@@ -716,7 +716,7 @@ return `nothing`. Nonstandard comparison callbacks are deferred to the caller.
 Counts are assumed nonnegative and are not validated here.
 """
 @inline function _bounded_count_decision(
-    successes::Integer, remaining::Integer, op::Function, target::Integer)
+        successes::Integer, remaining::Integer, op::Function, target::Integer)
     if op === (>=)
         successes >= target && return true
         successes + remaining < target && return false
@@ -962,7 +962,7 @@ function _ordered_layers(enabled, parameters::NamedTuple)
     layers = AbstractLayer[]
     for layer in (
         PairedMap, PairMask, GroupReduction, EventMap, SegmentMap,
-        Language, SimpleFilter,
+        Language, SimpleFilter
     )
         layer.name in enabled && push!(layers, layer)
     end
@@ -998,9 +998,9 @@ function _enabled_parameter_layers(parameters::NamedTuple; skip = ())
         foreach(layer -> push!(enabled, layer.name), _parameter_layers(Val(name), value))
     end
     if !(:pair_vars in skip) && haskey(parameters, :pair_vars) &&
-        parameters.pair_vars isa AbstractVector && haskey(parameters, :dim) &&
-        parameters.dim isa Integer && haskey(parameters, :bool) &&
-        parameters.bool isa Bool
+       parameters.pair_vars isa AbstractVector && haskey(parameters, :dim) &&
+       parameters.dim isa Integer && haskey(parameters, :bool) &&
+       parameters.bool isa Bool
         push!(enabled, PairMask.name)
         push!(enabled, GroupReduction.name)
     end
@@ -1035,23 +1035,21 @@ function structure_for_parameters(parameters::NamedTuple)
                 Int(parameters.dim) : nothing
     boolean_guard = haskey(parameters, :bool) && parameters.bool isa Bool
     if haskey(parameters, :pair_vars) &&
-        _grouped_parameter_rows(parameters.pair_vars)
+       _grouped_parameter_rows(parameters.pair_vars)
         retained = (;
             (name => value for (name, value) in pairs(parameters) if
-                               name != :pair_vars)...,
+        name != :pair_vars)...,
         )
-        groups = ICNStructurePlan[
-            structure_for_parameters((;
-                retained..., pair_vars = group))
-            for group in parameters.pair_vars
-        ]
+        groups = ICNStructurePlan[structure_for_parameters((;
+                                      retained..., pair_vars = group))
+                                  for group in parameters.pair_vars]
         return ICNStructurePlan(
             nothing,
             ICNBranchPlan[],
             Symbol[:exists_min, :exists_product, :forall_sum, :forall_max, :count],
             dimension,
             boolean_guard,
-            groups,
+            groups
         )
     end
     enabled = _enabled_parameter_layers(parameters)
@@ -1096,7 +1094,7 @@ function structure_for_parameters(parameters::NamedTuple)
     end
 
     if haskey(parameters, :pair_vars) &&
-        (parameters.pair_vars isa AbstractMatrix || nested_pair_rows)
+       (parameters.pair_vars isa AbstractMatrix || nested_pair_rows)
         # Preserve row-wise ICNs while also offering matrix combinators. The latter are
         # enabled by name and type only; learning still decides whether to select them.
         branch_enabled = _enabled_parameter_layers(parameters; skip = (:pair_vars,))
@@ -1190,12 +1188,12 @@ function bind_branch_parameters(parameters::NamedTuple, branch::ICNBranchPlan)
     source_value = getproperty(parameters, source_name)
     retained = (;
         (
-            name => value
-            for (name, value) in pairs(parameters)
-            if
-            name != source_name &&
-                !(branch.source === :vals_row && name in (:filter_val, :op, :val))
-        )...,
+        name => value
+    for (name, value) in pairs(parameters)
+    if
+    name != source_name &&
+        !(branch.source === :vals_row && name in (:filter_val, :op, :val))
+    )...,
     )
     if branch.source === :vals
         return (; retained..., val = source_value[something(branch.selector)])
@@ -1213,7 +1211,7 @@ function bind_branch_parameters(parameters::NamedTuple, branch::ICNBranchPlan)
     elseif branch.source === :pair_vars
         return (;
             retained...,
-            pair_vars = collect(@view source_value[something(branch.selector), :]),
+            pair_vars = collect(@view source_value[something(branch.selector), :])
         )
     end
     return throw(ArgumentError("unsupported ICN branch source: $(branch.source)"))
@@ -1230,9 +1228,9 @@ function layers_for_parameters(parameters::NamedTuple)
     plan = structure_for_parameters(parameters)
     isnothing(plan.direct_layers) && throw(
         ArgumentError(
-            "this matrix-valued parameter signature induces multiple ICN branches; use " *
-            "structure_for_parameters to obtain its branch plan",
-        ),
+        "this matrix-valued parameter signature induces multiple ICN branches; use " *
+        "structure_for_parameters to obtain its branch plan",
+    ),
     )
     return copy(plan.direct_layers)
 end
@@ -1299,12 +1297,12 @@ struct ICN{S} <: AbstractICN where {S <: Union{AbstractVector{<:AbstractLayer}, 
     weightlen::AbstractVector{Int}
     constants::Dict
     function ICN(;
-        weights = BitVector[],
-        parameters = Symbol[],
-        parameter_values = NamedTuple(),
-        layers = [Transformation, Arithmetic, Aggregation, Comparison],
-        connection = UInt32[1, 2, 3, 4],
-        constants = Dict(),
+            weights = BitVector[],
+            parameters = Symbol[],
+            parameter_values = NamedTuple(),
+            layers = [Transformation, Arithmetic, Aggregation, Comparison],
+            connection = UInt32[1, 2, 3, 4],
+            constants = Dict()
     )
         len = [length(layer.fn) for layer in layers]
         parameter_names = collect(parameters)
@@ -1317,8 +1315,8 @@ struct ICN{S} <: AbstractICN where {S <: Union{AbstractVector{<:AbstractLayer}, 
                     fn;
                     parameters = append!(
                         copy(USUAL_CONSTRAINT_PARAMETERS),
-                        [:numvars, :dom_size, :op_filter, :filter_val],
-                    ),
+                        [:numvars, :dom_size, :op_filter, :filter_val]
+                    )
                 )
                 names_match = isempty(par) ||
                               intersect(par[1], parameter_names) == par[1]
@@ -1374,14 +1372,14 @@ struct ICN{S} <: AbstractICN where {S <: Union{AbstractVector{<:AbstractLayer}, 
             layers,
             connection,
             weightlen,
-            constants,
+            constants
         )
     end
     function ICN(
-        ::Val{:composition_record}, weights::Vector{Bool}, parameters::Set{Symbol},
-        layers::S, connection::Vector{UInt32}, weightlen::Vector{Int},
-        constants::Dict, indices::Vector{Int},
-    ) where {S <: Union{AbstractVector{<:AbstractLayer},Nothing}}
+            ::Val{:composition_record}, weights::Vector{Bool}, parameters::Set{Symbol},
+            layers::S, connection::Vector{UInt32}, weightlen::Vector{Int},
+            constants::Dict, indices::Vector{Int}
+    ) where {S <: Union{AbstractVector{<:AbstractLayer}, Nothing}}
         return new{S}(
             @view(weights[indices]), parameters, layers, connection, weightlen, constants
         )
@@ -1438,12 +1436,12 @@ end
     @test first(vals_plan.direct_layers) === SimpleFilter
     @test length(vals_plan.branches) == 2
     @test all(branch.layers == CompositionalNetworks._BASE_LAYERS
-              for branch in vals_plan.branches)
+    for branch in vals_plan.branches)
     @test :exists_min in vals_plan.reductions
     @test :forall_sum in vals_plan.reductions
     @test vals_plan.boolean_guard
     @test bind_branch_parameters((; vals = [1, 3], op = ==), vals_plan.branches[2]) ==
-        (; op = ==, val = 3)
+          (; op = ==, val = 3)
     cardinality_values = [2 0 1; 5 1 3; 10 2 3]
     cardinality_plan = structure_for_parameters((;
         vals = cardinality_values, bool = false
@@ -1459,11 +1457,11 @@ end
     one_column_values = reshape([2, 5], 2, 1)
     @test bind_branch_parameters(
         (; vals = one_column_values,),
-        structure_for_parameters((; vals = one_column_values,)).branches[2],
+        structure_for_parameters((; vals = one_column_values,)).branches[2]
     ) == (; filter_val = 5, op = (==), val = 1)
     @test bind_branch_parameters(
         (; vals = [2 1; 5 2],),
-        structure_for_parameters((; vals = [2 1; 5 2],)).branches[2],
+        structure_for_parameters((; vals = [2 1; 5 2],)).branches[2]
     ) == (; filter_val = 5, op = (==), val = 2)
     domain_parameters = bind_branch_parameters(
         (; vals = cardinality_values, bool = true), cardinality_plan.branches[end]
@@ -1479,7 +1477,7 @@ end
     ))
     @test isnothing(table_plan.direct_layers)
     @test getfield.(table_plan.branches, :source) ==
-        [:pair_vars_row, :pair_vars_row]
+          [:pair_vars_row, :pair_vars_row]
     @test all(first(branch.layers) === PairedMap for branch in table_plan.branches)
     @test bind_branch_parameters(
         (; pair_vars = [[1, 2, 3], [3, 2, 1]]), table_plan.branches[2]
@@ -1492,12 +1490,12 @@ end
     @test length(grouped_tables.groups) == 2
     @test all(length(group.branches) == 1 for group in grouped_tables.groups)
     @test all(group.branches[1].source === :pair_vars_row
-              for group in grouped_tables.groups)
+    for group in grouped_tables.groups)
 
     network = ICN(;
         parameters = [:dom_size, :numvars, :pair_vars],
         layers = paired,
-        connection = UInt32.(eachindex(paired)),
+        connection = UInt32.(eachindex(paired))
     )
     @test :pair_vars in network.parameters
     @test network.layers == paired
@@ -1537,6 +1535,6 @@ function create_icn(icn::ICN, parameters::Vector{Symbol})
         weights = icn.weights,
         parameters = parameters,
         layers = icn.layers,
-        connection = icn.connection,
+        connection = icn.connection
     )
 end

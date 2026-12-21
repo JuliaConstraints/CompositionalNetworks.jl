@@ -80,10 +80,12 @@ Calculate the signed margin without wrapping integer intermediates. Use
 arithmetic for noninteger types.
 """
 @inline _affine_margin(origin, extent, other) = origin + extent - other
-@inline _affine_margin(origin::Integer, extent::Integer, other::Integer) =
-    big(origin) + big(extent) - big(other)
+@inline _affine_margin(origin::Integer, extent::Integer, other::Integer) = big(origin) +
+                                                                           big(extent) -
+                                                                           big(other)
 
-const _NarrowGeometryInteger = Union{Bool,Int8,UInt8,Int16,UInt16,Int32,UInt32,Int64,UInt64}
+const _NarrowGeometryInteger = Union{
+    Bool, Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64}
 
 @inline _affine_margin(origin::_NarrowGeometryInteger, extent::_NarrowGeometryInteger,
     other::_NarrowGeometryInteger) = Int128(origin) + Int128(extent) - Int128(other)
@@ -118,18 +120,18 @@ zero-ignore policy is enabled; otherwise return false. This uses unchecked
 flattened indices and requires caller-validated task/layout bounds.
 """
 @inline function _pair_is_disabled(
-    parameters,
-    dimensions::Int,
-    first_task::Int,
-    second_task::Int,
-    zero_ignored::Bool,
+        parameters,
+        dimensions::Int,
+        first_task::Int,
+        second_task::Int,
+        zero_ignored::Bool
 )
     zero_ignored || return false
     first_offset = (first_task - 1) * dimensions
     second_offset = (second_task - 1) * dimensions
     @inbounds for dimension in 1:dimensions
         if iszero(parameters[first_offset + dimension]) ||
-            iszero(parameters[second_offset + dimension])
+           iszero(parameters[second_offset + dimension])
             return true
         end
     end
@@ -140,9 +142,9 @@ end
 Flatten both oriented affine margins for every pair and coordinate.
 """
 function _pairwise_oriented_affine_margins(
-    values,
-    pair_vars,
-    dimensions::Int,
+        values,
+        pair_vars,
+        dimensions::Int
 )
     parameters = _paired_parameters(pair_vars)
     tasks = _check_pairwise_geometry_arguments(values, parameters, dimensions)
@@ -192,17 +194,17 @@ const PairedMap = LayerCore(
         prod = :((x; pair_vars) -> (x .* pair_vars)),
         adjacent_left_affine_margins = :(
             (x; pair_vars) -> CompositionalNetworks._adjacent_left_affine_margins(
-                x,
-                pair_vars,
-            )
+            x,
+            pair_vars
+        )
         ),
         pairwise_oriented_affine_margins = :(
             (x; pair_vars,
-                dim = 1) -> CompositionalNetworks._pairwise_oriented_affine_margins(
-                x,
-                pair_vars,
-                Int(dim),
-            )
+            dim = 1) -> CompositionalNetworks._pairwise_oriented_affine_margins(
+            x,
+            pair_vars,
+            Int(dim)
+        )
         ),
         aligned_not_equal = :(
             (x; pair_vars) -> CompositionalNetworks._aligned_pair_map(!=, x, pair_vars)
@@ -211,19 +213,20 @@ const PairedMap = LayerCore(
             (x; pair_vars) -> CompositionalNetworks._aligned_pair_map(-, x, pair_vars)
         ),
         gather = :(
-            (x; pair_vars, index_base = 1) -> CompositionalNetworks._paired_gather(x, pair_vars, index_base)
+            (x; pair_vars, index_base = 1) -> CompositionalNetworks._paired_gather(
+            x, pair_vars, index_base)
         ),
         weights_at_value = :(
             (x; pair_vars, filter_val) -> CompositionalNetworks._aligned_pair_map(
-                (value, weight) -> value == filter_val ? weight : zero(weight), x, pair_vars
-            )
+            (value, weight) -> value == filter_val ? weight : zero(weight), x, pair_vars
+        )
         ),
         aligned_comparison = :(
             (x; pair_vars) -> CompositionalNetworks._aligned_pair_map(
-                (left, right) -> left < right ? -1 : left > right ? 1 : 0, x, pair_vars
-            )
-        ),
-    ),
+            (left, right) -> left < right ? -1 : left > right ? 1 : 0, x, pair_vars
+        )
+        )
+    )
 )
 
 @testitem "Pairwise oriented clearances expose generic affine margins" begin
@@ -252,7 +255,7 @@ end
     mismatch = PairedMap.fn[:aligned_not_equal]
     @test mismatch([1, 2, 3]; pair_vars = [1, 7, 3]) == [false, true, false]
     @test mismatch(["a", "b", "c"]; pair_vars = ["a", "c", "c"]) ==
-        [false, true, false]
+          [false, true, false]
     @test_throws DimensionMismatch mismatch([1, 2]; pair_vars = [1])
 
     difference = PairedMap.fn[:aligned_difference]
@@ -275,7 +278,7 @@ end
         parameters = [:pair_vars],
         parameter_values = (; pair_vars = [1, 2, 3]),
         layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
     fill!(network.weights.parent, false)
     selections = (

@@ -12,11 +12,11 @@ function _prepared_test_with_relation(decoded, relation)
     CN = CompositionalNetworks
     nodes = map(decoded.ir.nodes) do node
         operands = node.operation === :compare ?
-            (node.operands[1], node.operands[2], relation) : node.operands
+                   (node.operands[1], node.operands[2], relation) : node.operands
         CN.CompositionPrimitive(node.name, node.operation, operands)
     end
     ir = CN._checked_primitive_ir(Val(:wired_graph), nodes, Symbol[])
-    return CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol,Any}())
+    return CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol, Any}())
 end
 
 function _prepared_test_benchmark(prepared, reference, x)
@@ -92,8 +92,8 @@ end
             end
             @test _prepared_test_allocations(prepared, [1, 2, 1]) == 0
 
-            reference_log = Tuple{Int,Int}[]
-            prepared_log = Tuple{Int,Int}[]
+            reference_log = Tuple{Int, Int}[]
+            prepared_log = Tuple{Int, Int}[]
             reference = _prepared_test_with_relation(base,
                 (left, right) -> (push!(reference_log, (left, right)); left <= right))
             scripted = _prepared_test_with_relation(base,
@@ -108,10 +108,10 @@ end
     @testset "unsupported graphs retain the decoded object" begin
         nodes = CN.CompositionPrimitive[
             CN.CompositionPrimitive(:total, :exact_numeric_sum, (CN.InputReference(),)),
-            CN.CompositionPrimitive(:result, :scalar_violation, (:total, 0, (==))),
+            CN.CompositionPrimitive(:result, :scalar_violation, (:total, 0, (==)))
         ]
         ir = CN._checked_primitive_ir(Val(:wired_graph), nodes, Symbol[])
-        decoded = CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol,Any}())
+        decoded = CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol, Any}())
         @test prepare_primitive(decoded) === decoded
 
         values = CN.ParameterReference(:values)
@@ -119,11 +119,11 @@ end
             CN.CompositionPrimitive(:comparison, :compare,
                 (CN.InputReference(), values, (==))),
             CN.CompositionPrimitive(:result, :reduce_boolean_score,
-                (:comparison, Val(:all))),
+                (:comparison, Val(:all)))
         ]
         ir = CN._checked_primitive_ir(Val(:wired_graph), nodes, [:values];
             sources = Dict(values => CN._INPUT_PORT))
-        decoded = CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol,Any}())
+        decoded = CN.DecodedPrimitiveICN{:wired_graph}(ir, Dict{Symbol, Any}())
         @test prepare_primitive(decoded) === decoded
     end
 

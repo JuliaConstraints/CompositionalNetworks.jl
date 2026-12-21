@@ -6,7 +6,7 @@
         CompositionalNetworks;
         deps_compat = false,
         # The fresh-process formatter test exercises this export-only dependency.
-        stale_deps = (ignore = [:JuliaFormatter],),
+        stale_deps = (ignore = [:JuliaFormatter],)
     )
 
     @testset "Piracies: CompositionalNetworks" begin

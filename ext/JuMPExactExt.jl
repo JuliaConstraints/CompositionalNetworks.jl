@@ -18,7 +18,7 @@ nearly feasible. This permits candidate extraction without asserting optimality.
 function _has_candidate(model)
     return JuMP.result_count(model) > 0 && JuMP.primal_status(model) in (
         MOI.FEASIBLE_POINT,
-        MOI.NEARLY_FEASIBLE_POINT,
+        MOI.NEARLY_FEASIBLE_POINT
     )
 end
 
@@ -54,20 +54,20 @@ and elapsed time. `exact` describes the search proof supplied by the caller;
 recording telemetry does not itself establish exactness.
 """
 function _record_telemetry!(
-    optimizer_config,
-    model;
-    candidates_evaluated,
-    master_solves,
-    exact,
-    termination_reason,
-    last_status,
-    best_training_error,
-    minimum_training_error_seen,
-    returned_training_error,
-    structural_valid,
-    best_objective,
-    lower_bound,
-    elapsed_seconds,
+        optimizer_config,
+        model;
+        candidates_evaluated,
+        master_solves,
+        exact,
+        termination_reason,
+        last_status,
+        best_training_error,
+        minimum_training_error_seen,
+        returned_training_error,
+        structural_valid,
+        best_objective,
+        lower_bound,
+        elapsed_seconds
 )
     telemetry = optimizer_config.telemetry
     empty!(telemetry)
@@ -84,12 +84,13 @@ function _record_telemetry!(
     telemetry[:candidate_limit_reached] = termination_reason == :candidate_limit
     telemetry[:best_training_error] = best_training_error
     telemetry[:minimum_training_error_seen] = minimum_training_error_seen
-    telemetry[:training_error_optimality_proven] =
-        termination_reason === :exhausted || iszero(minimum_training_error_seen)
+    telemetry[:training_error_optimality_proven] = termination_reason === :exhausted ||
+                                                   iszero(minimum_training_error_seen)
     telemetry[:returned_training_error] = returned_training_error
-    telemetry[:returned_training_error_optimality_proven] =
-        structural_valid && telemetry[:training_error_optimality_proven] &&
-        returned_training_error == minimum_training_error_seen
+    telemetry[:returned_training_error_optimality_proven] = structural_valid &&
+                                                            telemetry[:training_error_optimality_proven] &&
+                                                            returned_training_error ==
+                                                            minimum_training_error_seen
     telemetry[:best_objective] = best_objective
     telemetry[:lower_bound] = lower_bound
     telemetry[:elapsed_seconds] = elapsed_seconds
@@ -112,12 +113,12 @@ obtained. An early budget result is not asserted exact; solver/observer errors
 propagate, and the supplied optimizer factory/attributes control backend behavior.
 """
 function CompositionalNetworks.optimize!(
-    icn::T,
-    configurations::Configurations,
-    metric_function::Union{Function, Vector{Function}},
-    optimizer_config::JuMPExactOptimizer;
-    candidate_observer = nothing,
-    parameters...,
+        icn::T,
+        configurations::Configurations,
+        metric_function::Union{Function, Vector{Function}},
+        optimizer_config::JuMPExactOptimizer;
+        candidate_observer = nothing,
+        parameters...
 ) where {T <: AbstractICN}
     started_at = time()
     deadline = isfinite(optimizer_config.time_limit) ?
@@ -146,9 +147,9 @@ function CompositionalNetworks.optimize!(
     for (index, layer) in enumerate(icn.layers)
         range = offset:(offset + icn.weightlen[index] - 1)
         if layer.mutex
-            JuMP.@constraint(model, sum(weights[range]) == 1)
+            JuMP.@constraint(model, sum(weights[range])==1)
         else
-            JuMP.@constraint(model, sum(weights[range]) >= 1)
+            JuMP.@constraint(model, sum(weights[range])>=1)
         end
         offset = last(range) + 1
     end
@@ -211,7 +212,7 @@ function CompositionalNetworks.optimize!(
         if proved_bound
             lower_bound = Float64(candidate_bound)
             if !optimizer_config.enumerate_training_exact &&
-                scores_exact && best_exact_objective <= candidate_bound
+               scores_exact && best_exact_objective <= candidate_bound
                 exact = true
                 termination_reason = :lower_bound
                 break
@@ -225,11 +226,11 @@ function CompositionalNetworks.optimize!(
                 weights = copy(candidate),
                 structural_valid = false,
                 training_error = Inf,
-                objective = Inf,
+                objective = Inf
             ))
             JuMP.@constraint(model,
                 sum(candidate[index] ? 1 - weights[index] : weights[index]
-                    for index in eachindex(weights)) >= 1,)
+            for index in eachindex(weights))>=1,)
             continue
         end
         raw_error = training_metric_error(
@@ -238,7 +239,7 @@ function CompositionalNetworks.optimize!(
             solution_vector,
             metric_function;
             weights_validity = structural_valid,
-            parameters...,
+            parameters...
         )
         training_error = Float64(raw_error)
         isfinite(training_error) || throw(ArgumentError(
@@ -253,7 +254,8 @@ function CompositionalNetworks.optimize!(
         objective = training_error + weights_bias(candidate) + regularization(working_icn)
         exact_metric = _exact_training_metric(raw_error)
         scores_exact &= exact_metric
-        exact_objective = Rational{BigInt}(exact_metric ? raw_error : training_error) + candidate_bound
+        exact_objective = Rational{BigInt}(exact_metric ? raw_error : training_error) +
+                          candidate_bound
         candidates_evaluated += 1
 
         if !isnothing(candidate_observer)
@@ -261,7 +263,7 @@ function CompositionalNetworks.optimize!(
                 weights = copy(candidate),
                 structural_valid,
                 training_error,
-                objective,
+                objective
             ))
         end
         if exact_objective < best_exact_objective
@@ -272,8 +274,9 @@ function CompositionalNetworks.optimize!(
             best_exact_objective = exact_objective
         end
 
-        if iszero(raw_error) && proved_bound && !optimizer_config.enumerate_training_exact &&
-            scores_exact && best_exact_objective <= candidate_bound
+        if iszero(raw_error) && proved_bound &&
+           !optimizer_config.enumerate_training_exact &&
+           scores_exact && best_exact_objective <= candidate_bound
             exact = true
             termination_reason = :zero_error
             break
@@ -285,7 +288,7 @@ function CompositionalNetworks.optimize!(
 
         JuMP.@constraint(model,
             sum(candidate[index] ? 1 - weights[index] : weights[index]
-                for index in eachindex(weights)) >= 1,)
+        for index in eachindex(weights))>=1,)
     end
 
     if termination_reason == :unknown
@@ -303,7 +306,7 @@ function CompositionalNetworks.optimize!(
         solution_vector,
         metric_function;
         weights_validity = structural_valid,
-        parameters...,
+        parameters...
     )
     _record_telemetry!(
         optimizer_config,
@@ -319,7 +322,7 @@ function CompositionalNetworks.optimize!(
         structural_valid,
         best_objective,
         lower_bound,
-        elapsed_seconds = time() - started_at,
+        elapsed_seconds = time() - started_at
     )
     return icn => validity
 end

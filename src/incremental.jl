@@ -102,7 +102,7 @@ const _INCREMENTAL_COMPARISONS = (
     :max_numvars_minus_var,
     :max_var_minus_numvars,
     :vals_minus_var_gele,
-    :vals_minus_var_gl,
+    :vals_minus_var_gl
 )
 
 """
@@ -135,9 +135,10 @@ function _aligned_pair_incremental_supported(icn::AbstractICN)
     (:PairedMap, :Transformation, :Arithmetic, :Aggregation, :Comparison) ||
         return false
     selected = _selected_operation_names(icn)
-    front_and_transformation =
-        (selected[1] in ([:sub], [:aligned_not_equal]) && selected[2] == [:id]) ||
-        (selected[1] == [:aligned_difference] && selected[2] == [:absolute])
+    front_and_transformation = (selected[1] in ([:sub], [:aligned_not_equal]) &&
+                                selected[2] == [:id]) ||
+                               (selected[1] == [:aligned_difference] &&
+                                selected[2] == [:absolute])
     return front_and_transformation && selected[3] == [:sum] &&
            length(selected[4]) == 1 &&
            only(selected[4]) in (:sum, :count_positive) && selected[5] == [:id]
@@ -185,7 +186,7 @@ const _INCREMENTAL_VALUE_FILTERS = (
     :filter_equal_filter_val,
     :filter_op_vals,
     :filter_equal_vals,
-    :filter_ne_vals,
+    :filter_ne_vals
 )
 
 """
@@ -245,9 +246,11 @@ end
 incremental_supported(::MatrixRowsComposition) = true
 incremental_supported(::FunctionalGraphComposition) = true
 incremental_supported(::ParameterRowsComposition) = false
-incremental_supported(
-    ::ParameterRowsComposition{R, Val{:aligned_mismatch}}
-) where {R} = true
+function incremental_supported(
+        ::ParameterRowsComposition{R, Val{:aligned_mismatch}}
+) where {R}
+    true
+end
 
 """
 Return whether exactly three standard composition components cover predecessor, orbit and active-cardinality functional-graph kernels. Reject other component counts/types or duplicate kernel coverage.
@@ -266,10 +269,12 @@ function _functional_graph_additive_supported(composition::AdditiveComposition)
     return kernels == Set((:predecessors, :orbit, :size))
 end
 
-incremental_supported(composition::AdditiveComposition) =
+function incremental_supported(composition::AdditiveComposition)
     _functional_graph_additive_supported(composition)
-incremental_supported(composition::GroupedComposition) =
+end
+function incremental_supported(composition::GroupedComposition)
     all(incremental_supported, composition.components)
+end
 
 """
 Compile selected ICN operations into a supported general or specialized incremental family. Reject unsupported topology/operation combinations; grouped/additive/parameter-row overloads validate their component capabilities before retaining or adapting them.
@@ -311,7 +316,7 @@ function incremental_composition(icn::AbstractICN)
         transformations,
         Val(only(selected[2])),
         Val(only(selected[3])),
-        Val(only(selected[4])),
+        Val(only(selected[4]))
     )
 end
 
@@ -344,7 +349,7 @@ function canonical_key(composition::FunctionalGraphComposition; simplified::Bool
 end
 
 function code(composition::FunctionalGraphComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     isnothing(composition.components) && return "$(name)(x) = functional_graph_residual(x)"
     return code(composition.components, language; name, simplified)
 end
@@ -353,7 +358,7 @@ function canonical_key(composition::LanguageDistanceComposition; simplified::Boo
     return canonical_key(composition.component; simplified)
 end
 function code(composition::LanguageDistanceComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     return code(composition.component, language; name, simplified)
 end
 
@@ -361,7 +366,7 @@ function canonical_key(composition::PairDistanceCollisionComposition; simplified
     return canonical_key(composition.component; simplified)
 end
 function code(composition::PairDistanceCollisionComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     return code(composition.component, language; name, simplified)
 end
 
@@ -370,7 +375,7 @@ end
 end
 
 function (composition::LanguageDistanceComposition)(x;
-    language, language_workspace = nothing, X = nothing, parameters...)
+        language, language_workspace = nothing, X = nothing, parameters...)
     workspace = isnothing(X) ? language_workspace : X
     return Float64(
         isnothing(workspace) ?
@@ -387,17 +392,17 @@ function (composition::FilteredDistinctComposition)(x; parameters...)
 end
 
 function (composition::EventAreaComposition)(x;
-    X = nothing, pair_vars, op, val, parameters...)
-    workspace =
-        X isa EventProfileWorkspace ? X : incremental_workspace(
-            composition, x; pair_vars, op, val, parameters...
-        )
+        X = nothing, pair_vars, op, val, parameters...)
+    workspace = X isa EventProfileWorkspace ? X :
+                incremental_workspace(
+        composition, x; pair_vars, op, val, parameters...
+    )
     return _weighted_interval_condition_area!(
         workspace.events, composition.reduction, x, pair_vars, op, val)
 end
 
 function (composition::PairwiseDisjunctionComposition)(x;
-    pair_vars, dim = 1, bool = true, parameters...)
+        pair_vars, dim = 1, bool = true, parameters...)
     return Float64(_aggregate_pairwise_disjunction(
         composition.aggregation, x; pair_vars, dim, bool))
 end
@@ -407,11 +412,11 @@ function (composition::AlignedPairComposition)(x; pair_vars, parameters...)
         composition.operation, composition.aggregation, x; pair_vars, parameters...))
 end
 
-(::CyclicIndexComposition)(x; dim, parameters...) =
-    _cyclic_index_l1(x; dim, parameters...)
+(::CyclicIndexComposition)(x; dim, parameters...) = _cyclic_index_l1(x; dim, parameters...)
 
-(::IndicatorIndexComposition)(x; id, parameters...) =
+function (::IndicatorIndexComposition)(x; id, parameters...)
     _indicator_index_l1(x; id, parameters...)
+end
 
 function (::FunctionalGraphComposition)(x; X = nothing, op::F = (>=), val = 2) where {F}
     if X isa FunctionalGraphWorkspace
@@ -423,8 +428,9 @@ function (::FunctionalGraphComposition)(x; X = nothing, op::F = (>=), val = 2) w
 end
 
 function (composition::EventProfileComposition)(x;
-    X = nothing, pair_vars, parameters...)
-    workspace = X isa EventProfileWorkspace ? X : incremental_workspace(
+        X = nothing, pair_vars, parameters...)
+    workspace = X isa EventProfileWorkspace ? X :
+                incremental_workspace(
         composition, x; pair_vars, parameters...
     )
     maximum_load = _maximum_weighted_interval_load!(workspace.events, x, pair_vars)
@@ -436,7 +442,7 @@ Fill consecutive workspace columns with the tuple's selected transformations. Bo
 """
 @inline _transform_columns!(::Tuple{}, workspace, x, column; parameters...) = workspace
 @inline function _transform_columns!(operations::Tuple, workspace, x, column;
-    parameters...)
+        parameters...)
     _transform!(first(operations), _WorkspaceColumn(workspace, column, length(x)), x;
         parameters...)
     return _transform_columns!(Base.tail(operations), workspace, x, column + 1;
@@ -444,7 +450,7 @@ Fill consecutive workspace columns with the tuple's selected transformations. Bo
 end
 
 function (composition::IncrementalComposition)(x;
-    X = composition_workspace(length(composition.transformations), x), parameters...)
+        X = composition_workspace(length(composition.transformations), x), parameters...)
     rows = length(x)
     columns = length(composition.transformations)
     size(X, 1) >= rows && size(X, 2) >= columns || throw(DimensionMismatch(
@@ -476,25 +482,25 @@ end
 Allocate composition-specific reusable buffers or zero-storage markers. Shapes depend on input length and metadata (`vals`, `pair_vars`, language); numeric workspace type defaults to Float64. Returned storage is caller-owned and must not be shared between concurrent states.
 """
 function incremental_workspace(
-    ::MatrixRowsComposition, values::AbstractVector; vals::AbstractMatrix,
-    parameters...)
+        ::MatrixRowsComposition, values::AbstractVector; vals::AbstractMatrix,
+        parameters...)
     return MatrixRowsWorkspace(zeros(Int, size(vals, 1)))
 end
 
 function incremental_workspace(
-    ::ParameterRowsComposition{R, Val{:aligned_mismatch}},
-    values::AbstractVector;
-    pair_vars,
-    parameters...,
+        ::ParameterRowsComposition{R, Val{:aligned_mismatch}},
+        values::AbstractVector;
+        pair_vars,
+        parameters...
 ) where {R}
     return ParameterRowsWorkspace(zeros(Int, _parameter_row_count(pair_vars)))
 end
 
 function incremental_workspace(
-    ::LanguageDistanceComposition,
-    values::AbstractVector;
-    language,
-    parameters...,
+        ::LanguageDistanceComposition,
+        values::AbstractVector;
+        language,
+        parameters...
 )
     return ConstraintCommons.language_distance_workspace(language)
 end
@@ -529,14 +535,18 @@ function _IntFrequencies(n)
         fill(false, slots), 0)
 end
 
-_frequency_workspace(values::AbstractVector{Int}) =
+function _frequency_workspace(values::AbstractVector{Int})
     ValueExcessWorkspace(_IntFrequencies(length(values)))
-_frequency_workspace(values::AbstractVector{T}) where {T} =
+end
+function _frequency_workspace(values::AbstractVector{T}) where {T}
     ValueExcessWorkspace(Dict{T, Int}())
+end
 
 Base.length(d::_IntFrequencies) = d.size
-Base.copy(d::_IntFrequencies) = _IntFrequencies(
-    copy(d.keys), copy(d.counts), copy(d.occupied), d.size)
+function Base.copy(d::_IntFrequencies)
+    _IntFrequencies(
+        copy(d.keys), copy(d.counts), copy(d.occupied), d.size)
+end
 
 function Base.empty!(d::_IntFrequencies)
     fill!(d.occupied, false)
@@ -660,51 +670,55 @@ Reverse adjacency lists for cyclic indirect-index dependencies.
 """
 struct CyclicIndexWorkspace{
     M <: AbstractMatrix{Int},
-    V <: AbstractVector{Int},
+    V <: AbstractVector{Int}
 } <: AbstractIncrementalWorkspace
     heads::M
     next::V
     previous::V
 end
 
-incremental_workspace(
-    ::AlignedPairComposition, values::AbstractVector; parameters...) = AlignedPairWorkspace()
 function incremental_workspace(
-    ::ParameterBindingComposition, values::AbstractVector; parameters...)
+        ::AlignedPairComposition, values::AbstractVector; parameters...)
+    AlignedPairWorkspace()
+end
+function incremental_workspace(
+        ::ParameterBindingComposition, values::AbstractVector; parameters...)
     return ParameterBindingWorkspace()
 end
-incremental_workspace(
-    ::IndicatorIndexComposition,
-    values::AbstractVector;
-    parameters...,
-) = IndexRelationWorkspace()
 function incremental_workspace(
-    ::PairDistanceCollisionComposition,
-    values::AbstractVector;
-    parameters...,
+        ::IndicatorIndexComposition,
+        values::AbstractVector;
+        parameters...
+)
+    IndexRelationWorkspace()
+end
+function incremental_workspace(
+        ::PairDistanceCollisionComposition,
+        values::AbstractVector;
+        parameters...
 )
     return IndexRelationWorkspace()
 end
 
 function incremental_workspace(
-    ::FunctionalGraphComposition,
-    values::AbstractVector;
-    parameters...,
+        ::FunctionalGraphComposition,
+        values::AbstractVector;
+        parameters...
 )
     return FunctionalGraphWorkspace(zeros(Int, length(values)), falses(length(values)))
 end
 
 function incremental_workspace(
-    ::CyclicIndexComposition,
-    values::AbstractVector;
-    dim,
-    parameters...,
+        ::CyclicIndexComposition,
+        values::AbstractVector;
+        dim,
+        parameters...
 )
     blocks, width = _block_layout(values, Int(dim))
     return CyclicIndexWorkspace(
         zeros(Int, blocks, width),
         zeros(Int, length(values)),
-        zeros(Int, length(values)),
+        zeros(Int, length(values))
     )
 end
 
@@ -714,7 +728,7 @@ end
 
     layers = [
         CN.Transformation, CN.Arithmetic, CN.Pointwise, CN.Transformation,
-        CN.Arithmetic, CN.Aggregation, CN.Comparison,
+        CN.Arithmetic, CN.Aggregation, CN.Comparison
     ]
     network = CN.ICN(; layers, connection = UInt32.(1:length(layers)))
     fill!(network.weights.parent, false)
@@ -725,7 +739,7 @@ end
         :count_equal_left,
         :sum,
         :count_positive,
-        :id,
+        :id
     )
     let offset = 0
         for (layer, selected) in zip(network.layers, selections)
@@ -788,32 +802,32 @@ function _maximum_weighted_interval_load!(events, values, pair_vars)
 end
 
 function incremental_workspace(composition::IncrementalComposition, input_length::Integer;
-    type::Type = Float64)
+        type::Type = Float64)
     transformations = Matrix{type}(
         undef, input_length, length(composition.transformations))
     return IncrementalWorkspace(transformations, Vector{type}(undef, input_length))
 end
 
 function incremental_workspace(
-    ::FilteredDistinctComposition,
-    values::AbstractVector{T};
-    type::Type = Float64,
-    parameters...,
+        ::FilteredDistinctComposition,
+        values::AbstractVector{T};
+        type::Type = Float64,
+        parameters...
 ) where {T}
     return _frequency_workspace(values)
 end
 
 function incremental_workspace(composition::IncrementalComposition, values::AbstractVector;
-    type::Type = Float64)
+        type::Type = Float64)
     return incremental_workspace(composition, length(values); type)
 end
 
 function incremental_workspace(
-    ::PairwiseDisjunctionComposition,
-    input_length::Integer;
-    dim = 1,
-    type::Type = Float64,
-    parameters...,
+        ::PairwiseDisjunctionComposition,
+        input_length::Integer;
+        dim = 1,
+        type::Type = Float64,
+        parameters...
 )
     dimensions = Int(dim)
     dimensions > 0 || throw(ArgumentError("pairwise dimension must be positive"))
@@ -825,18 +839,18 @@ function incremental_workspace(
 end
 
 function incremental_workspace(
-    composition::PairwiseDisjunctionComposition,
-    values::AbstractVector;
-    parameters...,
+        composition::PairwiseDisjunctionComposition,
+        values::AbstractVector;
+        parameters...
 )
     return incremental_workspace(composition, length(values); parameters...)
 end
 
 function incremental_workspace(
-    ::EventProfileComposition,
-    input_length::Integer;
-    type::Type = Float64,
-    parameters...,
+        ::EventProfileComposition,
+        input_length::Integer;
+        type::Type = Float64,
+        parameters...
 )
     return EventProfileWorkspace(
         Vector{Tuple{type, type}}(undef, 2input_length)
@@ -844,10 +858,10 @@ function incremental_workspace(
 end
 
 function incremental_workspace(
-    ::EventAreaComposition,
-    input_length::Integer;
-    type::Type = Float64,
-    parameters...,
+        ::EventAreaComposition,
+        input_length::Integer;
+        type::Type = Float64,
+        parameters...
 )
     return EventProfileWorkspace(
         Vector{Tuple{type, type}}(undef, 2input_length)
@@ -855,46 +869,46 @@ function incremental_workspace(
 end
 
 function incremental_workspace(
-    composition::EventAreaComposition,
-    values::AbstractVector;
-    parameters...,
+        composition::EventAreaComposition,
+        values::AbstractVector;
+        parameters...
 )
     return incremental_workspace(composition, length(values); parameters...)
 end
 
 function incremental_workspace(
-    composition::EventProfileComposition,
-    values::AbstractVector;
-    parameters...,
+        composition::EventProfileComposition,
+        values::AbstractVector;
+        parameters...
 )
     return incremental_workspace(composition, length(values); parameters...)
 end
 
 function incremental_workspace(
-    ::IncrementalComposition{
-        Tuple{Val{:count_equal_left}}, Val{:sum}, Val{:count_positive}, Val{:id}},
-    values::AbstractVector{T}; type::Type = Float64) where {T}
+        ::IncrementalComposition{
+            Tuple{Val{:count_equal_left}}, Val{:sum}, Val{:count_positive}, Val{:id}},
+        values::AbstractVector{T}; type::Type = Float64) where {T}
     return _frequency_workspace(values)
 end
 
 function incremental_workspace(
-    ::IncrementalComposition{
-        Tuple{Val{:count_equal_right}}, Val{:sum}, Val{:count_positive}, Val{:id}},
-    values::AbstractVector{T}; type::Type = Float64) where {T}
+        ::IncrementalComposition{
+            Tuple{Val{:count_equal_right}}, Val{:sum}, Val{:count_positive}, Val{:id}},
+        values::AbstractVector{T}; type::Type = Float64) where {T}
     return _frequency_workspace(values)
 end
 
 function incremental_workspace(
-    ::IncrementalComposition{
-        Tuple{E}, A, Val{:count_zero}, C},
-    values::AbstractVector{T}; type::Type = Float64,
+        ::IncrementalComposition{
+            Tuple{E}, A, Val{:count_zero}, C},
+        values::AbstractVector{T}; type::Type = Float64
 ) where {E <: Union{Val{:count_equal_left}, Val{:count_equal_right}}, A, C, T}
     return _frequency_workspace(values)
 end
 
 function incremental_workspace(
-    ::IncrementalComposition{Tuple{Val{:id}}, A, Val{:sum}, C},
-    values::AbstractVector; type::Type = Float64) where {A, C}
+        ::IncrementalComposition{Tuple{Val{:id}}, A, Val{:sum}, C},
+        values::AbstractVector; type::Type = Float64) where {A, C}
     return SumWorkspace{type}()
 end
 
@@ -952,7 +966,7 @@ mutable struct FilteredDistinctCompositionState{
     C <: FilteredDistinctComposition,
     V <: AbstractVector,
     W <: ValueExcessWorkspace,
-    P,
+    P
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -984,7 +998,7 @@ mutable struct PairwiseDisjunctionCompositionState{
     V <: AbstractVector,
     W <: PairwiseDisjunctionWorkspace,
     P,
-    A,
+    A
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1002,7 +1016,7 @@ mutable struct AlignedPairCompositionState{
     V <: AbstractVector,
     W <: AlignedPairWorkspace,
     P,
-    A,
+    A
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1019,7 +1033,7 @@ mutable struct ParameterBindingCompositionState{
     C <: ParameterBindingComposition,
     V <: AbstractVector,
     W <: ParameterBindingWorkspace,
-    P,
+    P
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1035,7 +1049,7 @@ mutable struct IndexRelationCompositionState{
     C <: Union{CyclicIndexComposition, IndicatorIndexComposition},
     V <: AbstractVector,
     W <: Union{IndexRelationWorkspace, CyclicIndexWorkspace},
-    P,
+    P
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1050,7 +1064,7 @@ Functional-graph residual state owning values and retaining predecessor/visitati
 mutable struct FunctionalGraphCompositionState{
     V <: AbstractVector,
     W <: FunctionalGraphWorkspace,
-    P,
+    P
 } <: AbstractIncrementalCompositionState
     composition::FunctionalGraphComposition
     values::V
@@ -1066,7 +1080,7 @@ mutable struct LanguageDistanceCompositionState{
     C <: LanguageDistanceComposition,
     V <: AbstractVector,
     L,
-    W,
+    W
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1081,7 +1095,7 @@ State caching collisions among absolute distances of adjacent disjoint pairs. Ow
 mutable struct PairDistanceCollisionCompositionState{
     C <: PairDistanceCollisionComposition,
     V <: AbstractVector,
-    W <: IndexRelationWorkspace,
+    W <: IndexRelationWorkspace
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1096,7 +1110,7 @@ mutable struct EventProfileCompositionState{
     C <: Union{EventProfileComposition, EventAreaComposition},
     V <: AbstractVector,
     W <: EventProfileWorkspace,
-    P,
+    P
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1112,7 +1126,7 @@ mutable struct MatrixRowsCompositionState{
     C <: MatrixRowsComposition,
     V <: AbstractVector,
     M <: AbstractMatrix,
-    W <: MatrixRowsWorkspace,
+    W <: MatrixRowsWorkspace
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1130,7 +1144,7 @@ mutable struct ParameterRowsCompositionState{
     C <: ParameterRowsComposition,
     V <: AbstractVector,
     P,
-    W <: ParameterRowsWorkspace,
+    W <: ParameterRowsWorkspace
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1144,7 +1158,7 @@ Reduction state owning values and one independent child state per component. Eac
 mutable struct GroupedCompositionState{
     C <: GroupedComposition,
     V <: AbstractVector,
-    S <: Tuple,
+    S <: Tuple
 } <: AbstractIncrementalCompositionState
     composition::C
     values::V
@@ -1189,7 +1203,7 @@ function _initialize_combined!(combined, arithmetic, transformations, rows, ::Va
 end
 
 function _initialize_combined!(combined, arithmetic, transformations, rows,
-    ::Val{C}) where {C}
+        ::Val{C}) where {C}
     return _initialize_combined!(combined, arithmetic, transformations, rows, C)
 end
 
@@ -1237,17 +1251,17 @@ Adjust a cached sum/count aggregate by subtracting the old row contribution and 
 Collect an owned assignment and initialize its derived caches/cost. Retain composition, supplied workspace and mutable metadata by reference; validate supported workspace types/shapes and required parameters. Use separate workspaces for concurrent states and rebuild after external metadata changes.
 """
 function incremental_state(composition::IncrementalComposition, values;
-    workspace = incremental_workspace(composition, values), parameters...)
+        workspace = incremental_workspace(composition, values), parameters...)
     return _incremental_state(composition, values, workspace, (; parameters...))
 end
 
 function incremental_state(
-    composition::MatrixRowsComposition,
-    values;
-    vals::AbstractMatrix,
-    bool::Bool = false,
-    workspace = incremental_workspace(composition, values; vals, bool),
-    parameters...,
+        composition::MatrixRowsComposition,
+        values;
+        vals::AbstractMatrix,
+        bool::Bool = false,
+        workspace = incremental_workspace(composition, values; vals, bool),
+        parameters...
 )
     size(vals, 2) >= 1 || throw(ArgumentError(
         "matrix-valued vals requires at least one column"
@@ -1263,11 +1277,11 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::ParameterRowsComposition{R, Val{:aligned_mismatch}},
-    values;
-    pair_vars,
-    workspace = incremental_workspace(composition, values; pair_vars),
-    parameters...,
+        composition::ParameterRowsComposition{R, Val{:aligned_mismatch}},
+        values;
+        pair_vars,
+        workspace = incremental_workspace(composition, values; pair_vars),
+        parameters...
 ) where {R}
     Base.require_one_based_indexing(values, pair_vars)
     length(workspace.mismatches) == _parameter_row_count(pair_vars) ||
@@ -1282,11 +1296,11 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::LanguageDistanceComposition,
-    values;
-    language,
-    workspace = incremental_workspace(composition, values; language),
-    parameters...,
+        composition::LanguageDistanceComposition,
+        values;
+        language,
+        workspace = incremental_workspace(composition, values; language),
+        parameters...
 )
     state = LanguageDistanceCompositionState(
         composition, collect(values), language, workspace, 0.0
@@ -1296,10 +1310,10 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::PairDistanceCollisionComposition,
-    values;
-    workspace = IndexRelationWorkspace(),
-    parameters...,
+        composition::PairDistanceCollisionComposition,
+        values;
+        workspace = IndexRelationWorkspace(),
+        parameters...
 )
     workspace isa IndexRelationWorkspace || throw(ArgumentError(
         "pair-distance compositions require an IndexRelationWorkspace"
@@ -1312,10 +1326,10 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::GroupedComposition,
-    values;
-    pair_vars,
-    parameters...,
+        composition::GroupedComposition,
+        values;
+        pair_vars,
+        parameters...
 )
     length(pair_vars) == length(composition.components) || throw(DimensionMismatch(
         "one parameter group is required per grouped composition component"
@@ -1323,7 +1337,7 @@ function incremental_state(
     states = ntuple(length(composition.components)) do index
         return incremental_state(
             composition.components[index], values;
-            pair_vars = pair_vars[index], parameters...,
+            pair_vars = pair_vars[index], parameters...
         )
     end
     state = GroupedCompositionState(composition, collect(values), states, 0.0)
@@ -1332,7 +1346,7 @@ function incremental_state(
 end
 
 function incremental_state(composition::FilteredDistinctComposition, values;
-    workspace = nothing, parameters...)
+        workspace = nothing, parameters...)
     actual_workspace = isnothing(workspace) ?
                        incremental_workspace(composition, values; parameters...) : workspace
     return _incremental_state(
@@ -1340,10 +1354,10 @@ function incremental_state(composition::FilteredDistinctComposition, values;
 end
 
 function incremental_state(
-    composition::PairwiseDisjunctionComposition,
-    values;
-    workspace = nothing,
-    parameters...,
+        composition::PairwiseDisjunctionComposition,
+        values;
+        workspace = nothing,
+        parameters...
 )
     params = (; parameters...)
     actual_workspace = isnothing(workspace) ?
@@ -1356,18 +1370,18 @@ function incremental_state(
         actual_workspace,
         params,
         composition.aggregation isa Val{:sum} ? 0.0 : 0,
-        0.0,
+        0.0
     )
     incremental_rebuild!(state, values)
     return state
 end
 
 function incremental_state(
-    composition::AlignedPairComposition,
-    values;
-    pair_vars,
-    workspace = incremental_workspace(composition, values; pair_vars),
-    parameters...,
+        composition::AlignedPairComposition,
+        values;
+        pair_vars,
+        workspace = incremental_workspace(composition, values; pair_vars),
+        parameters...
 )
     params = (; pair_vars, parameters...)
     axes(values) == axes(pair_vars) || throw(DimensionMismatch(
@@ -1382,10 +1396,10 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::ParameterBindingComposition,
-    values;
-    workspace = incremental_workspace(composition, values),
-    parameters...,
+        composition::ParameterBindingComposition,
+        values;
+        workspace = incremental_workspace(composition, values),
+        parameters...
 )
     workspace isa ParameterBindingWorkspace || throw(ArgumentError(
         "parameter-binding compositions require a ParameterBindingWorkspace"))
@@ -1396,10 +1410,10 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::Union{CyclicIndexComposition, IndicatorIndexComposition},
-    values;
-    workspace = nothing,
-    parameters...,
+        composition::Union{CyclicIndexComposition, IndicatorIndexComposition},
+        values;
+        workspace = nothing,
+        parameters...
 )
     actual_workspace = isnothing(workspace) ?
                        incremental_workspace(composition, values; parameters...) : workspace
@@ -1417,12 +1431,12 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::FunctionalGraphComposition,
-    values;
-    workspace = incremental_workspace(composition, values),
-    op = (>=),
-    val = 2,
-    parameters...,
+        composition::FunctionalGraphComposition,
+        values;
+        workspace = incremental_workspace(composition, values),
+        op = (>=),
+        val = 2,
+        parameters...
 )
     workspace isa FunctionalGraphWorkspace || throw(ArgumentError(
         "functional-graph compositions require a FunctionalGraphWorkspace"
@@ -1435,10 +1449,10 @@ function incremental_state(
 end
 
 function incremental_state(
-    composition::Union{EventProfileComposition, EventAreaComposition},
-    values;
-    workspace = nothing,
-    parameters...,
+        composition::Union{EventProfileComposition, EventAreaComposition},
+        values;
+        workspace = nothing,
+        parameters...
 )
     params = (; parameters...)
     haskey(params, :pair_vars) || throw(ArgumentError(
@@ -1464,7 +1478,7 @@ end
 Construct the general, sum or frequency-specialized state selected by composition/workspace types, copy values and initialize through rebuild. Reject undersized general transformation/combined buffers.
 """
 function _incremental_state(composition::IncrementalComposition, values,
-    workspace::IncrementalWorkspace, parameters)
+        workspace::IncrementalWorkspace, parameters)
     length(workspace.combined) >= length(values) || throw(DimensionMismatch(
         "incremental workspace must contain at least $(length(values)) rows"))
     size(workspace.transformations, 1) >= length(values) &&
@@ -1476,17 +1490,17 @@ function _incremental_state(composition::IncrementalComposition, values,
         workspace,
         parameters,
         zero(eltype(workspace.combined)),
-        0.0,
+        0.0
     )
     incremental_rebuild!(state, values)
     return state
 end
 
 function _incremental_state(
-    composition::FilteredDistinctComposition,
-    values,
-    workspace::ValueExcessWorkspace,
-    parameters,
+        composition::FilteredDistinctComposition,
+        values,
+        workspace::ValueExcessWorkspace,
+        parameters
 )
     state = FilteredDistinctCompositionState(
         composition, collect(values), workspace, parameters, 0, 0.0)
@@ -1495,25 +1509,25 @@ function _incremental_state(
 end
 
 function _incremental_state(
-    composition::IncrementalComposition{
-        Tuple{Val{:count_equal_left}}, Val{:sum}, Val{:count_positive}, Val{:id}},
-    values, workspace::ValueExcessWorkspace, parameters)
+        composition::IncrementalComposition{
+            Tuple{Val{:count_equal_left}}, Val{:sum}, Val{:count_positive}, Val{:id}},
+        values, workspace::ValueExcessWorkspace, parameters)
     state = ValueExcessCompositionState(
         composition,
         collect(values),
         workspace,
         parameters,
         0,
-        0.0,
+        0.0
     )
     incremental_rebuild!(state, values)
     return state
 end
 
 function _incremental_state(
-    composition::IncrementalComposition{
-        Tuple{Val{:count_equal_right}}, Val{:sum}, Val{:count_positive}, Val{:id}},
-    values, workspace::ValueExcessWorkspace, parameters)
+        composition::IncrementalComposition{
+            Tuple{Val{:count_equal_right}}, Val{:sum}, Val{:count_positive}, Val{:id}},
+        values, workspace::ValueExcessWorkspace, parameters)
     state = ValueExcessCompositionState(
         composition, collect(values), workspace, parameters, 0, 0.0)
     incremental_rebuild!(state, values)
@@ -1521,8 +1535,9 @@ function _incremental_state(
 end
 
 function _incremental_state(
-    composition::IncrementalComposition{Tuple{E}, A, Val{:count_zero}, C},
-    values, workspace::ValueExcessWorkspace, parameters,
+        composition::IncrementalComposition{Tuple{E}, A, Val{:count_zero}, C},
+        values, workspace::ValueExcessWorkspace,
+        parameters
 ) where {E <: Union{Val{:count_equal_left}, Val{:count_equal_right}}, A, C}
     state = DistinctCountCompositionState(
         composition, collect(values), workspace, parameters, 0, 0.0)
@@ -1531,15 +1546,15 @@ function _incremental_state(
 end
 
 function _incremental_state(
-    composition::IncrementalComposition{Tuple{Val{:id}}, A, Val{:sum}, C},
-    values, workspace::SumWorkspace{T}, parameters) where {A, C, T}
+        composition::IncrementalComposition{Tuple{Val{:id}}, A, Val{:sum}, C},
+        values, workspace::SumWorkspace{T}, parameters) where {A, C, T}
     state = SumCompositionState(
         composition,
         collect(values),
         workspace,
         parameters,
         zero(T),
-        0.0,
+        0.0
     )
     incremental_rebuild!(state, values)
     return state
@@ -1563,12 +1578,12 @@ Compute occurrence residual for one metadata row: one-column metadata requires o
     maximum_count = max(target, upper)
     return Float64(
         if count < minimum_count
-            minimum_count - count
-        elseif count > maximum_count
-            count - maximum_count
-        else
-            zero(count)
-        end,
+        minimum_count - count
+    elseif count > maximum_count
+        count - maximum_count
+    else
+        zero(count)
+    end,
     )
 end
 
@@ -1709,16 +1724,15 @@ Return the maximum cached child value, using `-Inf` for an empty tuple.
 Sum cached child values recursively; the empty tuple contributes zero.
 """
 @inline _grouped_state_sum(::Tuple{}) = 0.0
-@inline _grouped_state_sum(states::Tuple) =
-    incremental_value(first(states)) + _grouped_state_sum(Base.tail(states))
+@inline _grouped_state_sum(states::Tuple) = incremental_value(first(states)) +
+                                            _grouped_state_sum(Base.tail(states))
 
 """
 Count children whose cached result is exactly zero.
 """
 @inline _grouped_state_zero_count(::Tuple{}) = 0
-@inline _grouped_state_zero_count(states::Tuple) =
-    iszero(incremental_value(first(states))) +
-    _grouped_state_zero_count(Base.tail(states))
+@inline _grouped_state_zero_count(states::Tuple) = iszero(incremental_value(first(states))) +
+                                                   _grouped_state_zero_count(Base.tail(states))
 
 """
 Apply the grouped composition's existential/universal/mean/count reduction to cached child costs, using the declared empty-reduction rule. Unknown reduction names raise `ArgumentError`.
@@ -1741,7 +1755,7 @@ Apply the grouped composition's existential/universal/mean/count reduction to ca
         return _count_violation(
             _grouped_state_zero_count(states),
             composition.reduction_op,
-            composition.reduction_val,
+            composition.reduction_val
         )
     end
     throw(ArgumentError("unknown ICN output reduction: $reduction"))
@@ -1781,7 +1795,7 @@ end
 Reset matched-length count/visited buffers, count missing predecessors and active nodes outside the first orbit, then add the active-cardinality condition residual. Invalid successors are ignored as edges; values are not changed.
 """
 function _functional_graph_penalty!(workspace::FunctionalGraphWorkspace,
-    values, op::F, val) where {F}
+        values, op::F, val) where {F}
     counts = workspace.counts
     visited = workspace.visited
     length(counts) == length(values) == length(visited) || throw(DimensionMismatch(
@@ -1834,13 +1848,13 @@ function incremental_rebuild!(state::FunctionalGraphCompositionState, values)
         state.workspace,
         state.values,
         state.parameters.op,
-        state.parameters.val,
+        state.parameters.val
     )
     return state.current
 end
 
 function incremental_rebuild!(
-    state::IndexRelationCompositionState{<:IndicatorIndexComposition}, values)
+        state::IndexRelationCompositionState{<:IndicatorIndexComposition}, values)
     length(values) == length(state.values) || throw(DimensionMismatch(
         "incremental state input length cannot change"))
     copyto!(state.values, values)
@@ -1882,7 +1896,7 @@ Unlink a source position from its block/target reverse adjacency list and clear 
 end
 
 function incremental_rebuild!(
-    state::IndexRelationCompositionState{<:CyclicIndexComposition}, values)
+        state::IndexRelationCompositionState{<:CyclicIndexComposition}, values)
     length(values) == length(state.values) || throw(DimensionMismatch(
         "incremental state input length cannot change"))
     copyto!(state.values, values)
@@ -1957,20 +1971,23 @@ Test one value against a supported value-local filter and retained parameters. T
 """
 @inline _filter_value_keep(::Val{:id}, value; parameters...) = true
 @inline _filter_value_keep(::Val{:filter_unique}, value; parameters...) = true
-@inline _filter_value_keep(::Val{:filter_op_val}, value; val, op, parameters...) =
-    op(value, val)
-@inline _filter_value_keep(::Val{:filter_equal_val}, value; val, parameters...) = value == val
+@inline _filter_value_keep(::Val{:filter_op_val}, value; val, op, parameters...) = op(value, val)
+@inline _filter_value_keep(::Val{:filter_equal_val}, value; val, parameters...) = value ==
+                                                                                  val
 @inline _filter_value_keep(::Val{:filter_ge_val}, value; val, parameters...) = value >= val
-@inline _filter_value_keep(::Val{:filter_great_val}, value; val, parameters...) = value > val
+@inline _filter_value_keep(::Val{:filter_great_val}, value; val, parameters...) = value >
+                                                                                  val
 @inline _filter_value_keep(::Val{:filter_less_val}, value; val, parameters...) = value < val
 @inline _filter_value_keep(::Val{:filter_le_val}, value; val, parameters...) = value <= val
 @inline _filter_value_keep(::Val{:filter_ne_val}, value; val, parameters...) = value != val
 @inline _filter_value_keep(
     ::Val{:filter_equal_filter_val}, value; filter_val, parameters...) = value == filter_val
-@inline _filter_value_keep(::Val{:filter_equal_vals}, value; vals, parameters...) = value in vals
-@inline _filter_value_keep(::Val{:filter_ne_vals}, value; vals, parameters...) = !(value in vals)
+@inline _filter_value_keep(::Val{:filter_equal_vals}, value; vals, parameters...) = value in
+                                                                                    vals
+@inline _filter_value_keep(::Val{:filter_ne_vals}, value; vals, parameters...) = !(value in
+                                                                                   vals)
 @inline function _filter_value_keep(
-    ::Val{:filter_op_vals}, value; vals, op, parameters...)
+        ::Val{:filter_op_vals}, value; vals, op, parameters...)
     @inbounds for parameter in vals
         op(value, parameter) || return false
     end
@@ -2030,7 +2047,7 @@ function incremental_rebuild!(state::PairwiseDisjunctionCompositionState, values
                 dimensions,
                 first_task,
                 second_task,
-                zero_ignored,
+                zero_ignored
             )
             residuals[pair_index] = residual
             aggregate = _update_aggregate(
@@ -2085,7 +2102,7 @@ function incremental_rebuild!(state::EventProfileCompositionState, values)
 end
 
 function incremental_rebuild!(
-    state::EventProfileCompositionState{<:EventAreaComposition}, values)
+        state::EventProfileCompositionState{<:EventAreaComposition}, values)
     length(values) == length(state.values) || throw(DimensionMismatch(
         "incremental state input length cannot change"
     ))
@@ -2096,7 +2113,7 @@ function incremental_rebuild!(
         state.values,
         state.parameters.pair_vars,
         state.parameters.op,
-        state.parameters.val,
+        state.parameters.val
     )
     return state.current
 end
@@ -2114,13 +2131,13 @@ end
 Update an identity/equal-count transformation column after one replacement, returning its inclusive affected row range. Uses old assignment values while adjusting count deltas; assumes synchronized buffers.
 """
 @inline function _update_transform!(::Val{:id}, transformations, column, values,
-    position, old_value, new_value)
+        position, old_value, new_value)
     @inbounds transformations[position, column] = new_value
     return position, position
 end
 
 @inline function _update_transform!(::Val{:count_equal_left}, transformations, column,
-    values, position, old_value, new_value)
+        values, position, old_value, new_value)
     count = 0
     @inbounds for row in firstindex(values):(position - 1)
         count += values[row] == new_value
@@ -2134,7 +2151,7 @@ end
 end
 
 @inline function _update_transform!(::Val{:count_equal_right}, transformations, column,
-    values, position, old_value, new_value)
+        values, position, old_value, new_value)
     count = 0
     @inbounds for row in (position + 1):lastindex(values)
         count += values[row] == new_value
@@ -2154,7 +2171,7 @@ Apply replacement deltas to each transformation column and widen the affected ro
     old_value, new_value, first_row, last_row) = (first_row, last_row)
 
 @inline function _update_transform_columns!(operations::Tuple, transformations, column,
-    values, position, old_value, new_value, first_row, last_row)
+        values, position, old_value, new_value, first_row, last_row)
     first_changed, last_changed = _update_transform!(first(operations), transformations,
         column, values, position, old_value, new_value)
     return _update_transform_columns!(Base.tail(operations), transformations, column + 1,
@@ -2166,7 +2183,7 @@ end
 Update one identity/equal-count transformation plus combined rows and aggregate without a generic multi-column reduction. Mutates retained workspace and returns the adjusted aggregate.
 """
 @inline function _update_single_transform!(::Tuple{Val{:id}}, aggregation, workspace,
-    values, position, old_value, new_value, aggregate)
+        values, position, old_value, new_value, aggregate)
     old_combined = @inbounds workspace.combined[position]
     @inbounds workspace.transformations[position, 1] = new_value
     @inbounds workspace.combined[position] = new_value
@@ -2174,7 +2191,7 @@ Update one identity/equal-count transformation plus combined rows and aggregate 
 end
 
 @inline function _update_single_transform!(::Tuple{Val{:count_equal_left}}, aggregation,
-    workspace, values, position, old_value, new_value, aggregate)
+        workspace, values, position, old_value, new_value, aggregate)
     count = 0
     @inbounds for row in firstindex(values):(position - 1)
         count += values[row] == new_value
@@ -2197,7 +2214,7 @@ end
 end
 
 @inline function _update_single_transform!(::Tuple{Val{:count_equal_right}}, aggregation,
-    workspace, values, position, old_value, new_value, aggregate)
+        workspace, values, position, old_value, new_value, aggregate)
     count = 0
     @inbounds for row in (position + 1):lastindex(values)
         count += values[row] == new_value
@@ -2222,27 +2239,27 @@ end
 Update transformation and combined-row caches for one replacement, then adjust the stored aggregate. Specialized single-transform paths avoid generic column traversal.
 """
 @inline function _update_composition!(transformations::Tuple{Val{:id}}, composition,
-    workspace, values, position, old_value, new_value, aggregate)
+        workspace, values, position, old_value, new_value, aggregate)
     return _update_single_transform!(transformations, composition.aggregation,
         workspace, values, position, old_value, new_value, aggregate)
 end
 
 @inline function _update_composition!(
-    transformations::Tuple{Val{:count_equal_left}}, composition,
-    workspace, values, position, old_value, new_value, aggregate)
+        transformations::Tuple{Val{:count_equal_left}}, composition,
+        workspace, values, position, old_value, new_value, aggregate)
     return _update_single_transform!(transformations, composition.aggregation,
         workspace, values, position, old_value, new_value, aggregate)
 end
 
 @inline function _update_composition!(
-    transformations::Tuple{Val{:count_equal_right}}, composition,
-    workspace, values, position, old_value, new_value, aggregate)
+        transformations::Tuple{Val{:count_equal_right}}, composition,
+        workspace, values, position, old_value, new_value, aggregate)
     return _update_single_transform!(transformations, composition.aggregation,
         workspace, values, position, old_value, new_value, aggregate)
 end
 
 @inline function _update_composition!(transformations::Tuple, composition, workspace,
-    values, position, old_value, new_value, aggregate)
+        values, position, old_value, new_value, aggregate)
     first_row, last_row = _update_transform_columns!(transformations,
         workspace.transformations, 1, values, position, old_value, new_value,
         lastindex(values), firstindex(values))
@@ -2262,7 +2279,7 @@ end
 Apply one value replacement to owned state values and derived caches, returning the new cached cost. A repeated equal value can short-circuit. Specialized states may update local counters or fully rebuild graph/language/event results; failures can leave partial mutations and do not provide a transaction.
 """
 Base.@propagate_inbounds function incremental_update!(
-    state::MatrixRowsCompositionState, position::Integer, new_value)
+        state::MatrixRowsCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2302,7 +2319,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::ParameterRowsCompositionState, position::Integer, new_value)
+        state::ParameterRowsCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2323,7 +2340,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::LanguageDistanceCompositionState, position::Integer, new_value)
+        state::LanguageDistanceCompositionState, position::Integer, new_value)
     @boundscheck checkbounds(state.values, position)
     @inbounds state.values[position] = new_value
     state.current = Float64(ConstraintCommons.language_distance(
@@ -2333,9 +2350,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::PairDistanceCollisionCompositionState,
-    position::Integer,
-    new_value,
+        state::PairDistanceCollisionCompositionState,
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2369,7 +2386,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::GroupedCompositionState, position::Integer, new_value)
+        state::GroupedCompositionState, position::Integer, new_value)
     @boundscheck checkbounds(state.values, position)
     _grouped_update!(state.states, position, new_value)
     @inbounds state.values[position] = new_value
@@ -2378,7 +2395,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::AlignedPairCompositionState, position::Integer, new_value)
+        state::AlignedPairCompositionState, position::Integer, new_value)
     values = state.values
     pair_vars = state.parameters.pair_vars
     @boundscheck checkbounds(values, position)
@@ -2399,9 +2416,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::IndexRelationCompositionState{<:IndicatorIndexComposition},
-    position::Integer,
-    new_value,
+        state::IndexRelationCompositionState{<:IndicatorIndexComposition},
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2416,9 +2433,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::FunctionalGraphCompositionState,
-    position::Integer,
-    new_value,
+        state::FunctionalGraphCompositionState,
+        position::Integer,
+        new_value
 )
     @boundscheck checkbounds(state.values, position)
     old_value = @inbounds state.values[position]
@@ -2431,12 +2448,12 @@ end
 Compute one cyclic source position's L1 residual under a proposed replacement without mutating values. Invalid indirect indices contribute the local index as the residual.
 """
 @inline function _cyclic_index_contribution(
-    values,
-    blocks::Int,
-    width::Int,
-    source_position::Int,
-    changed_position::Int,
-    changed_value,
+        values,
+        blocks::Int,
+        width::Int,
+        source_position::Int,
+        changed_position::Int,
+        changed_value
 )
     source_block = (source_position - 1) ÷ width
     local_index = (source_position - 1) % width + 1
@@ -2452,9 +2469,9 @@ Compute one cyclic source position's L1 residual under a proposed replacement wi
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::IndexRelationCompositionState{<:CyclicIndexComposition},
-    position::Integer,
-    new_value,
+        state::IndexRelationCompositionState{<:CyclicIndexComposition},
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2502,7 +2519,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::ParameterBindingCompositionState, position::Integer, new_value)
+        state::ParameterBindingCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2513,8 +2530,8 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::IncrementalCompositionState, position::Integer,
-    new_value)
+        state::IncrementalCompositionState, position::Integer,
+        new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2531,8 +2548,8 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::ValueExcessCompositionState, position::Integer,
-    new_value)
+        state::ValueExcessCompositionState, position::Integer,
+        new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2554,7 +2571,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::DistinctCountCompositionState, position::Integer, new_value)
+        state::DistinctCountCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2577,7 +2594,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::FilteredDistinctCompositionState, position::Integer, new_value)
+        state::FilteredDistinctCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2604,7 +2621,7 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::SumCompositionState, position::Integer, new_value)
+        state::SumCompositionState, position::Integer, new_value)
     values = state.values
     @boundscheck checkbounds(values, position)
     old_value = @inbounds values[position]
@@ -2617,9 +2634,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::PairwiseDisjunctionCompositionState,
-    position::Integer,
-    new_value,
+        state::PairwiseDisjunctionCompositionState,
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2645,7 +2662,7 @@ Base.@propagate_inbounds function incremental_update!(
             dimensions,
             first_task,
             second_task,
-            zero_ignored,
+            zero_ignored
         )
         residuals[pair_index] = new_residual
         aggregate = _update_aggregate(
@@ -2657,9 +2674,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::EventProfileCompositionState,
-    position::Integer,
-    new_value,
+        state::EventProfileCompositionState,
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2676,9 +2693,9 @@ Base.@propagate_inbounds function incremental_update!(
 end
 
 Base.@propagate_inbounds function incremental_update!(
-    state::EventProfileCompositionState{<:EventAreaComposition},
-    position::Integer,
-    new_value,
+        state::EventProfileCompositionState{<:EventAreaComposition},
+        position::Integer,
+        new_value
 )
     values = state.values
     @boundscheck checkbounds(values, position)
@@ -2691,7 +2708,7 @@ Base.@propagate_inbounds function incremental_update!(
         values,
         state.parameters.pair_vars,
         state.parameters.op,
-        state.parameters.val,
+        state.parameters.val
     )
     return state.current
 end
@@ -2705,8 +2722,8 @@ stale, so only the values and cached cost need restoring and the original profil
 sorted a second time.
 """
 function incremental_candidate_value!(
-    state::AbstractIncrementalCompositionState,
-    changes::Union{Tuple, AbstractVector},
+        state::AbstractIncrementalCompositionState,
+        changes::Union{Tuple, AbstractVector}
 )
     return _preview_by_updates!(state, changes)
 end
@@ -2731,8 +2748,8 @@ const _FrequencyState = Union{ValueExcessCompositionState,
     DistinctCountCompositionState, FilteredDistinctCompositionState}
 
 @inline _counted_value(::_FrequencyState, value) = true
-@inline _counted_value(state::FilteredDistinctCompositionState, value) =
-    _filter_value_keep(state.composition.filter, value; state.parameters...)
+@inline _counted_value(state::FilteredDistinctCompositionState, value) = _filter_value_keep(
+    state.composition.filter, value; state.parameters...)
 
 # Only the multiplicities of the two changed keys can affect distinctness.
 # A previous change is represented by (old, new), never written to the table.
@@ -2750,13 +2767,14 @@ end
     return added - removed
 end
 
-@inline _preview_score(state::ValueExcessCompositionState, delta) =
-    Float64(state.duplicates - delta)
+@inline _preview_score(state::ValueExcessCompositionState, delta) = Float64(state.duplicates -
+                                                                            delta)
 
-@inline _preview_score(state::_FrequencyState, delta) =
-    Float64(_compare(state.composition.comparison, state.distinct + delta; state.parameters...))
+@inline _preview_score(state::_FrequencyState, delta) = Float64(_compare(
+    state.composition.comparison, state.distinct + delta; state.parameters...))
 
-function incremental_candidate_value!(state::_FrequencyState, changes::Union{Tuple, AbstractVector})
+function incremental_candidate_value!(state::_FrequencyState, changes::Union{
+        Tuple, AbstractVector})
     isempty(changes) && return state.current
     # Retain ordinary update semantics for conversions and larger batches.
     if length(changes) > 2 || !(first(changes).new_value isa eltype(state.values)) ||
@@ -2777,8 +2795,8 @@ function incremental_candidate_value!(state::_FrequencyState, changes::Union{Tup
 end
 
 function incremental_candidate_value!(
-    state::EventProfileCompositionState,
-    changes::Union{Tuple, AbstractVector},
+        state::EventProfileCompositionState,
+        changes::Union{Tuple, AbstractVector}
 )
     isempty(changes) && return state.current
     old_current = state.current
@@ -2845,10 +2863,12 @@ end
     @test CN.incremental_update!(strings, 3, "c") == 0.0
     @test CN.incremental_rebuild!(strings, ["z", "z", "z"]) == 2.0
 
-    distinct_network = select!(CN.ICN(
+    distinct_network = select!(
+        CN.ICN(
             parameters = [:op, :val],
-            parameter_values = (; op = (==), val = 3),
-        ), ((:count_equal_right,), (:sum,), (:count_zero,), (:condition_residual,)))
+            parameter_values = (; op = (==), val = 3)
+        ),
+        ((:count_equal_right,), (:sum,), (:count_zero,), (:condition_residual,)))
     @test CN.incremental_supported(distinct_network)
     distinct_composition = CN.incremental_composition(distinct_network)
     distinct_state = CN.incremental_state(
@@ -2869,7 +2889,7 @@ end
             parameters = [:vals, :op, :val],
             parameter_values = (; vals = [0], op = (==), val = 2),
             layers = filtered_layers,
-            connection = UInt32.(eachindex(filtered_layers)),
+            connection = UInt32.(eachindex(filtered_layers))
         ), ((:filter_ne_vals,), (:count_equal_right,), (:sum,),
             (:count_zero,), (:condition_residual,)))
     @test CN.check_weights_validity(filtered_network, filtered_network.weights)
@@ -2937,7 +2957,6 @@ end
         @test preview_bytes(trial) == 0
     end
 
-
     function update_sweep(trial)
         initial = trial.values[1]
         for x in 2:10001
@@ -2986,7 +3005,7 @@ end
             parameters = [:pair_vars],
             parameter_values = (; pair_vars = ["a", "b", "c"]),
             layers = paired_layers,
-            connection = UInt32.(eachindex(paired_layers)),
+            connection = UInt32.(eachindex(paired_layers))
         ), ((:aligned_not_equal,), (:id,), (:sum,), (:sum,), (:id,)))
     @test CN.incremental_supported(hamming_network)
     hamming = CN.incremental_composition(hamming_network)
@@ -3004,7 +3023,7 @@ end
             parameters = [:pair_vars],
             parameter_values = (; pair_vars = [1, 2, 3]),
             layers = paired_layers,
-            connection = UInt32.(eachindex(paired_layers)),
+            connection = UInt32.(eachindex(paired_layers))
         ), ((:aligned_difference,), (:absolute,), (:sum,), (:sum,), (:id,)))
     @test CN.incremental_supported(manhattan_network)
     manhattan = CN.incremental_composition(manhattan_network)
@@ -3035,7 +3054,7 @@ end
         identity_composition, [1, 2, 3, 4]; workspace = identity_workspace)
     @test_throws BoundsError CN.incremental_update!(identity_state, 5, 1)
     @test CN.incremental_update!(identity_state, 2, 7) ==
-        identity_composition([1, 7, 3, 4]) == 15.0
+          identity_composition([1, 7, 3, 4]) == 15.0
     @test identity_state.workspace.combined == [1, 7, 3, 4]
 
     multiple_network = select!(CN.ICN(), (
@@ -3046,7 +3065,7 @@ end
     for (position, new_value) in ((2, 1), (4, 2), (1, 3), (3, 4))
         multiple_values[position] = new_value
         @test CN.incremental_update!(multiple_state, position, new_value) ==
-            multiple_composition(multiple_values)
+              multiple_composition(multiple_values)
     end
 
     function update_and_restore!(state)
@@ -3082,12 +3101,13 @@ end
         trial = CN.incremental_state(sum_composition, values; val = 5)
         @test CN.incremental_value(trial) == sum_composition(values; val = 5)
         for position in eachindex(values), replacement in 0:3
+
             expected = copy(values)
             expected[position] = replacement
             @test CN.incremental_update!(trial, position, replacement) ==
-                sum_composition(expected; val = 5)
+                  sum_composition(expected; val = 5)
             @test CN.incremental_update!(trial, position, values[position]) ==
-                sum_composition(values; val = 5)
+                  sum_composition(values; val = 5)
         end
     end
 
@@ -3102,11 +3122,11 @@ end
             parameters = [:dom_size, :numvars, :pair_vars, :dim, :bool],
             layers = [CN.PairedMap, CN.PairMask, CN.GroupReduction,
                 CN.Transformation, CN.Arithmetic, CN.Aggregation, CN.Comparison],
-            connection = UInt32.(1:7),
+            connection = UInt32.(1:7)
         ),
         (
             (:pairwise_oriented_affine_margins,), (:zero_extent_groups,), (:minimum,),
-            (:positive_part,), (:sum,), (:sum,), (:id,),
+            (:positive_part,), (:sum,), (:sum,), (:id,)
         ))
     @test CN.incremental_supported(pairwise)
     pairwise_composition = CN.incremental_composition(pairwise)
@@ -3117,31 +3137,33 @@ end
         pairwise_composition, pairwise_values; pairwise_parameters...)
     @test pairwise_state isa CN.PairwiseDisjunctionCompositionState
     @test CN.incremental_value(pairwise_state) ==
-        pairwise_composition(pairwise_values; pairwise_parameters...)
+          pairwise_composition(pairwise_values; pairwise_parameters...)
     for position in eachindex(pairwise_values), replacement in 0:5
+
         expected = copy(pairwise_values)
         expected[position] = replacement
         @test CN.incremental_update!(pairwise_state, position, replacement) ==
-            pairwise_composition(expected; pairwise_parameters...)
+              pairwise_composition(expected; pairwise_parameters...)
         @test CN.incremental_update!(
             pairwise_state, position, pairwise_values[position]) ==
-            pairwise_composition(pairwise_values; pairwise_parameters...)
+              pairwise_composition(pairwise_values; pairwise_parameters...)
     end
 
     box_values = [0, 0, 1, 3, 4, 0]
     box_parameters = (;
         pair_vars = [2, 2, 2, 2, 0, 3], dim = 2, bool = true,
-        numvars = 3, dom_size = 5,
+        numvars = 3, dom_size = 5
     )
     box_state = CN.incremental_state(
         pairwise_composition, box_values; box_parameters...)
     for position in eachindex(box_values), replacement in 0:4
+
         expected = copy(box_values)
         expected[position] = replacement
         @test CN.incremental_update!(box_state, position, replacement) ==
-            pairwise_composition(expected; box_parameters...)
+              pairwise_composition(expected; box_parameters...)
         @test CN.incremental_update!(box_state, position, box_values[position]) ==
-            pairwise_composition(box_values; box_parameters...)
+              pairwise_composition(box_values; box_parameters...)
     end
 
     function update_and_restore_pairwise!(state)
@@ -3158,16 +3180,16 @@ end
             parameters = [:dom_size, :numvars, :pair_vars, :op, :val],
             layers = [CN.EventMap, CN.SegmentMap, CN.Arithmetic,
                 CN.Aggregation, CN.Comparison],
-            connection = UInt32.(1:5),
+            connection = UInt32.(1:5)
         ), (
             (:weighted_interval_segments,), (:loads,), (:sum,), (:maximum,),
-            (:var_minus_val,),
+            (:var_minus_val,)
         ))
     @test CN.incremental_supported(event_network)
     event_composition = CN.incremental_composition(event_network)
     event_parameters = (;
         pair_vars = [2 2 1; 2 1 2], op = (<=), val = 3,
-        numvars = 3, dom_size = 5,
+        numvars = 3, dom_size = 5
     )
     event_values = [0, 1, 3]
     event_workspace = CN.incremental_workspace(
@@ -3175,11 +3197,11 @@ end
     )
     event_state = CN.incremental_state(
         event_composition, event_values; workspace = event_workspace,
-        event_parameters...,
+        event_parameters...
     )
     @test event_state isa CN.EventProfileCompositionState
     @test CN.incremental_value(event_state) ==
-        event_composition(event_values; event_parameters...) == 0.0
+          event_composition(event_values; event_parameters...) == 0.0
     @test event_composition(event_values; X = zeros(2, 2), event_parameters...) == 0.0
     for assignment in Iterators.product(ntuple(_ -> 0:3, 3)...)
         values = collect(assignment)
@@ -3187,35 +3209,37 @@ end
             0.0,
             maximum(
                 getproperty.(
-                    CN.EventMap.fn[:weighted_interval_segments](
-                        values; pair_vars = event_parameters.pair_vars
-                    ), :load
-                ),
-            ) - event_parameters.val,
+                CN.EventMap.fn[:weighted_interval_segments](
+                    values; pair_vars = event_parameters.pair_vars
+                ), :load
+            ),
+            ) - event_parameters.val
         )
         @test CN.incremental_rebuild!(event_state, values) == expected
         for position in eachindex(values), replacement in 0:3
+
             candidate = copy(values)
             candidate[position] = replacement
             candidate_expected = max(
                 0.0,
                 maximum(
                     getproperty.(
-                        CN.EventMap.fn[:weighted_interval_segments](
-                            candidate; pair_vars = event_parameters.pair_vars
-                        ), :load
-                    ),
-                ) - event_parameters.val,
+                    CN.EventMap.fn[:weighted_interval_segments](
+                        candidate; pair_vars = event_parameters.pair_vars
+                    ), :load
+                ),
+                ) - event_parameters.val
             )
             change = ((position = position, old_value = values[position],
                 new_value = replacement),)
             @test CN.incremental_candidate_value!(event_state, change) ==
-                candidate_expected
+                  candidate_expected
             @test CN.incremental_value(event_state) == expected
             @test event_state.values == values
             @test CN.incremental_update!(event_state, position, replacement) ==
-                candidate_expected
-            @test CN.incremental_update!(event_state, position, values[position]) == expected
+                  candidate_expected
+            @test CN.incremental_update!(event_state, position, values[position]) ==
+                  expected
         end
     end
 
@@ -3242,7 +3266,7 @@ end
     @test compiled_event(event_values; X = compiled_workspace, event_parameters...) == 0.0
     event_composition = CN.composition(event_network)
     @test CN.composition_workspace_requirements(event_composition, length(event_values)) ==
-        (; kind = :events, rows = 0, columns = 0, events = 2length(event_values))
+          (; kind = :events, rows = 0, columns = 0, events = 2length(event_values))
     event_workspace = CN.composition_workspace(event_composition, length(event_values))
     @test length(event_workspace.events) == 2length(event_values)
     @test Base.invokelatest(event_composition, event_values; X = event_workspace,
@@ -3276,10 +3300,10 @@ end
             parameters = [:dom_size, :numvars, :pair_vars, :op, :val],
             layers = [CN.EventMap, CN.SegmentMap, CN.Arithmetic,
                 CN.Aggregation, CN.Comparison],
-            connection = UInt32.(1:5),
+            connection = UInt32.(1:5)
         ), (
             (:weighted_interval_segments,), (:widths, :condition_residuals),
-            (:product,), (:sum,), (:id,),
+            (:product,), (:sum,), (:id,)
         ))
     @test CN.incremental_supported(area_network)
     area_composition = CN.incremental_composition(area_network)
@@ -3290,27 +3314,28 @@ end
         event_parameters...)
     @test area_state isa CN.EventProfileCompositionState
     @test CN.incremental_value(area_state) ==
-        event_area_expected(event_values, event_parameters)
+          event_area_expected(event_values, event_parameters)
     @test area_composition(
         event_values; X = zeros(2, 2), event_parameters...) ==
-        event_area_expected(event_values, event_parameters)
+          event_area_expected(event_values, event_parameters)
 
     for assignment in Iterators.product(ntuple(_ -> 0:3, 3)...)
         values = collect(assignment)
         expected = event_area_expected(values, event_parameters)
         @test CN.incremental_rebuild!(area_state, values) == expected
         for position in eachindex(values), replacement in 0:3
+
             candidate = copy(values)
             candidate[position] = replacement
             candidate_expected = event_area_expected(candidate, event_parameters)
             change = ((position = position, old_value = values[position],
                 new_value = replacement),)
             @test CN.incremental_candidate_value!(area_state, change) ==
-                candidate_expected
+                  candidate_expected
             @test CN.incremental_value(area_state) == expected
             @test area_state.values == values
             @test CN.incremental_update!(area_state, position, replacement) ==
-                candidate_expected
+                  candidate_expected
             @test CN.incremental_update!(area_state, position, values[position]) == expected
         end
     end
@@ -3330,7 +3355,7 @@ end
     @test compiled_area_workspace isa CN.EventProfileWorkspace
     @test Base.invokelatest(compiled_area, event_values;
         X = compiled_area_workspace, event_parameters...) ==
-        event_area_expected(event_values, event_parameters)
+          event_area_expected(event_values, event_parameters)
 
     unsupported = select!(CN.ICN(), (
         (:count_equal,), (:sum,), (:count_positive,), (:id,)))

@@ -32,6 +32,6 @@ const SimpleFilter = LayerCore(
         ),
         filter_op_vals = :((x; vals, op) -> filter(t -> prod(op.(t, vals)), x)),
         filter_equal_vals = :((x; vals) -> filter(t -> t in vals, x)),
-        filter_ne_vals = :((x; vals) -> filter(t -> !(t in vals), x)),
-    ),
+        filter_ne_vals = :((x; vals) -> filter(t -> !(t in vals), x))
+    )
 )

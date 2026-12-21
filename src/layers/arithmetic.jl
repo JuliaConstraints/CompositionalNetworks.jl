@@ -47,8 +47,9 @@ end
 
 # Specialize once on the first operand, even when the layer's output container
 # is Vector{AbstractVector}. Mixed types (including Bool promotions) fall back.
-function _short_dense_arithmetic(op::F, vectors, first_vector::Vector{T}) where {
-    F, T <: _ArithmeticScalar}
+function _short_dense_arithmetic(
+        op::F, vectors, first_vector::Vector{T}) where {
+        F, T <: _ArithmeticScalar}
     isconcretetype(T) || return nothing
     size = length(first_vector)
     for vector in vectors
@@ -106,8 +107,8 @@ const Arithmetic = LayerCore(
     (
         sum = :((x) -> CompositionalNetworks._arithmetic_sum(x)),
         product = :((x) -> CompositionalNetworks._arithmetic_product(x)),
-        difference = :((x) -> CompositionalNetworks._aligned_vector_difference(x)),
-    ),
+        difference = :((x) -> CompositionalNetworks._aligned_vector_difference(x))
+    )
 )
 
 @testitem "Aligned arithmetic difference is a binary atomic reducer" begin

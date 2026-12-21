@@ -27,11 +27,12 @@ struct Composition{F <: Function}
     ir::CompositionIR
     network::Any
     cache::Dict{Tuple{Symbol, String, Bool}, String}
-    workspace::NamedTuple{(:kind, :columns),Tuple{Symbol,Int}}
+    workspace::NamedTuple{(:kind, :columns), Tuple{Symbol, Int}}
 end
 
-Composition(f, ir, network, cache) =
+function Composition(f, ir, network, cache)
     Composition(f, ir, network, cache, (; kind = :unknown, columns = 0))
+end
 
 """
     composition_workspace_requirements(compiled::Composition, input_length)
@@ -61,7 +62,8 @@ function composition_workspace(compiled::Composition, input_length::Integer; typ
     (; kind, rows, columns, events) = composition_workspace_requirements(compiled, input_length)
     kind === :none && return nothing
     kind === :matrix && return Matrix{type}(undef, rows, columns)
-    kind === :events && return EventProfileWorkspace(Vector{Tuple{type,type}}(undef, events))
+    kind === :events &&
+        return EventProfileWorkspace(Vector{Tuple{type, type}}(undef, events))
     throw(ArgumentError("compiled composition does not declare an X workspace"))
 end
 
@@ -89,9 +91,9 @@ struct GroupedComposition{C <: Tuple, O}
 end
 
 function GroupedComposition(components...;
-    reduction::Symbol = :exists_product,
-    reduction_op::F = (==),
-    reduction_val::Integer = 0,
+        reduction::Symbol = :exists_product,
+        reduction_op::F = (==),
+        reduction_val::Integer = 0
 ) where {F}
     reduction in (:exists_min, :exists_product, :forall_sum, :forall_max, :count) ||
         throw(ArgumentError("unsupported grouped reduction: $reduction"))
@@ -111,7 +113,7 @@ end
         eachindex(composition.components),
         composition.reduction;
         op = composition.reduction_op,
-        val = composition.reduction_val,
+        val = composition.reduction_val
     )
 end
 
@@ -150,7 +152,8 @@ function composition(icn::AbstractICN; name::Symbol = gensym(:composition))
     ir = composition_ir(icn)
     ir isa CompositionIR ||
         throw(ArgumentError("this ICN representation requires its own composition method"))
-    compiled, workspace = _compile_composition(icn; name, jlfun = true, fname = "", dbg = false)
+    compiled, workspace = _compile_composition(
+        icn; name, jlfun = true, fname = "", dbg = false)
     return Composition(first(compiled), ir, deepcopy(icn),
         Dict{Tuple{Symbol, String, Bool}, String}(), workspace)
 end
@@ -179,7 +182,7 @@ end
 @inline _binding_index_violation(index, length::Integer) = 1.0
 
 function (bound::ParameterBindingComposition)(x;
-    id = nothing, op = (==), val = nothing, parameters...)
+        id = nothing, op = (==), val = nothing, parameters...)
     Base.require_one_based_indexing(x)
     embedded_id = isnothing(id)
     embedded_val = isnothing(val)
@@ -227,12 +230,12 @@ end
             parameters = [:id, :op, :val],
             parameter_values = (; id = 1, op = (==), val = 0),
             layers,
-            connection = UInt32.(eachindex(layers)),
+            connection = UInt32.(eachindex(layers))
         ),
         ((:filter_elem,), (:id,), (:sum,), (:sum,), (:condition_residual,)))
     bound = CN.parameterized_composition(
         network, (; id = nothing, op = (==), val = nothing);
-        name = :indexed_binding_test,
+        name = :indexed_binding_test
     )
 
     @test Base.invokelatest(bound, [1, 3, 2]; id = 2, op = (==), val = 3) == 0.0
@@ -256,28 +259,26 @@ runtime types. The current binding rule recognizes the complete `id`/`op`/`val` 
 signatures keep the ordinary compiled composition.
 """
 function parameterized_composition(
-    icn::AbstractICN, parameter_values::NamedTuple;
-    name::Symbol = gensym(:parameterized_composition))
+        icn::AbstractICN, parameter_values::NamedTuple;
+        name::Symbol = gensym(:parameterized_composition))
     compiled = composition(icn; name)
     if haskey(parameter_values, :id) && haskey(parameter_values, :op) &&
-        haskey(parameter_values, :val)
+       haskey(parameter_values, :val)
         return ParameterBindingComposition(compiled)
     end
     return compiled
 end
 
 function Composition(f::F, selected::Vector{Vector{Symbol}}) where {F <: Function}
-    raw = CompositionLayer[
-        CompositionLayer(Symbol(:Layer, index), copy(operations))
-        for
-        (index, operations) in enumerate(selected)
-    ]
+    raw = CompositionLayer[CompositionLayer(Symbol(:Layer, index), copy(operations))
+                           for
+                           (index, operations) in enumerate(selected)]
     ir = CompositionIR(raw, copy(raw), Symbol[])
     return Composition(f, ir, nothing, Dict{Tuple{Symbol, String, Bool}, String}())
 end
 
 function compose(icn::AbstractICN, weights::BitVector;
-    name::Symbol = gensym(:composition))
+        name::Symbol = gensym(:composition))
     candidate = deepcopy(icn)
     apply!(candidate, weights) || throw(ArgumentError("invalid ICN weights"))
     return composition(candidate; name)
@@ -291,11 +292,9 @@ Preserve network layer order without semantic simplification or execution.
 """
 function _raw_composition_layers(icn::AbstractICN)
     selected = _selected_operation_names(icn)
-    return CompositionLayer[
-        CompositionLayer(layer.name, copy(operations))
-        for
-        (layer, operations) in zip(icn.layers, selected)
-    ]
+    return CompositionLayer[CompositionLayer(layer.name, copy(operations))
+                            for
+                            (layer, operations) in zip(icn.layers, selected)]
 end
 
 """
@@ -308,7 +307,7 @@ neutral for a particular training instance.
 function _identity_layer(layer::CompositionLayer)
     return layer.name in (
         :SimpleFilter, :PairedMap, :PairMask, :GroupReduction, :Transformation, :Pointwise,
-        :Comparison,
+        :Comparison
     ) &&
            layer.operations == [:id]
 end
@@ -488,7 +487,7 @@ trusted definitions as part of compilation. Unsupported languages raise
 `ArgumentError`; reporting is not execution qualification or a semantic proof.
 """
 function code(ir::CompositionIR, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "CompositionIR supports :maths; use code(icn, :Julia) for executable Julia code"
     ))
@@ -496,7 +495,7 @@ function code(ir::CompositionIR, language::Symbol = :maths;
 end
 
 function code(icn::AbstractICN, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     if language === :maths
         return code(composition_ir(icn), language; name, simplified)
     elseif language === :Julia
@@ -509,15 +508,15 @@ end
 # Formatting is a development/export operation. Loading a numerical network must
 # not initialize a parser's native libraries in a prepared runtime application.
 function _format_julia_source(source::AbstractString)
-    formatter=Base.require(Base.PkgId(Base.UUID("98e50ef6-434e-11e9-1051-2b60c6c9e899"),"JuliaFormatter"))
-    make_style=Base.invokelatest(getglobal,formatter,:SciMLStyle)
-    format_source=Base.invokelatest(getglobal,formatter,:format_text)
+    formatter=Base.require(Base.PkgId(Base.UUID("98e50ef6-434e-11e9-1051-2b60c6c9e899"), "JuliaFormatter"))
+    make_style=Base.invokelatest(getglobal, formatter, :SciMLStyle)
+    format_source=Base.invokelatest(getglobal, formatter, :format_text)
     style=Base.invokelatest(make_style)
-    return Base.invokelatest(format_source,source,style;pipe_to_function_call=false)
+    return Base.invokelatest(format_source, source, style; pipe_to_function_call = false)
 end
 
 function code(composition::Composition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     key = (language, String(name), simplified)
     return get!(composition.cache, key) do
         if language === :maths
@@ -533,7 +532,7 @@ function code(composition::Composition, language::Symbol = :maths;
 end
 
 function code(composition::AdditiveComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "AdditiveComposition currently supports interpretable :maths output"
     ))
@@ -545,7 +544,7 @@ function code(composition::AdditiveComposition, language::Symbol = :maths;
     return "$(name)(x) = " * (isempty(expressions) ? "0" : join(expressions, " + "))
 end
 function code(composition::GroupedComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "GroupedComposition currently supports interpretable :maths output"
     ))
@@ -569,7 +568,7 @@ create parent directories or publish atomically: opening truncates the destinati
 before rendering, and rendering/I/O errors propagate to the caller.
 """
 function composition_to_file!(composition::Composition, path, name,
-    language::Symbol = :Julia; simplified::Bool = true)
+        language::Symbol = :Julia; simplified::Bool = true)
     open(path, "w") do output
         return write(output, code(composition, language; name, simplified))
     end
@@ -577,7 +576,7 @@ function composition_to_file!(composition::Composition, path, name,
 end
 
 function composition_to_file!(icn::AbstractICN, path, name,
-    language::Symbol = :Julia; simplified::Bool = true)
+        language::Symbol = :Julia; simplified::Bool = true)
     open(path, "w") do output
         return write(output, code(icn, language; name, simplified))
     end
@@ -611,21 +610,21 @@ end
     ]
     @test symbols(network) == [[:count_equal_left], [:count_positive]]
     @test code(network, :maths; name = "all_different") ==
-        "all_different(x) = count_positive(count_equal_left(x))"
+          "all_different(x) = count_positive(count_equal_left(x))"
 
     pairwise = ICN(parameters = [:dom_size, :numvars, :val])
     select!(pairwise,
         ([:count_equal_left, :count_less_val], [:sum], [:sum],
             [:max_var_minus_numvars]))
     @test code(pairwise, :maths; name = "no_overlap") ==
-        "no_overlap(x) = max_var_minus_numvars(sum(elementwise_sum([count_equal_left(x), count_less_val(x)])))"
+          "no_overlap(x) = max_var_minus_numvars(sum(elementwise_sum([count_equal_left(x), count_less_val(x)])))"
 
     equivalent = deepcopy(network)
     select!(equivalent,
         ([:count_equal_left], [:sum], [:count_positive], [:id]))
     @test canonical_key(network) == canonical_key(equivalent)
     @test canonical_key(network; simplified = false) !=
-        canonical_key(equivalent; simplified = false)
+          canonical_key(equivalent; simplified = false)
 
     wrapped = composition(network; name = :interpretable_penalty)
     @test symbols(wrapped) == symbols(network)

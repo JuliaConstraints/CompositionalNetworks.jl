@@ -30,7 +30,8 @@ end
 function single(s)
     total = 0.0
     for k in 2:10001
-        total += incremental_candidate_value!(s, ((position = 1, old_value = 1, new_value = k),))
+        total += incremental_candidate_value!(
+            s, ((position = 1, old_value = 1, new_value = k),))
     end
     return total
 end
@@ -61,7 +62,7 @@ function make_case(params)
     prepare() = setups()[family]
     function verify(state, result)
         return result == expected && iszero(incremental_value(state)) &&
-            state.values == 1:64 && state.workspace.counts == Dict(i => 1 for i in 1:64)
+               state.values == 1:64 && state.workspace.counts == Dict(i => 1 for i in 1:64)
     end
     return (; prepare, operation, verify)
 end

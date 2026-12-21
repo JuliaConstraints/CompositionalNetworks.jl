@@ -5,10 +5,11 @@ const DecodedEventICN = DecodedPrimitiveICN{:event}
 
 function _event_condition_options(parameters)
     return Tuple((ParameterReference(operator), ParameterReference(target))
-        for (operator, op) in pairs(parameters) if op isa Function
-        for (target, val) in pairs(parameters) if target ∉ (:numvars, :dom_size) &&
-            (val isa Real || ((op === in || op === ∉) &&
-                val isa Union{AbstractVector, AbstractSet, Tuple})))
+    for (operator, op) in pairs(parameters) if op isa Function
+    for (target, val) in pairs(parameters)
+    if target ∉ (:numvars, :dom_size) &&
+        (val isa Real || ((op === in || op === ∉) &&
+          val isa Union{AbstractVector, AbstractSet, Tuple})))
 end
 
 _event_rows(values) = values isa AbstractMatrix{<:Real} && size(values, 1) > 0
@@ -21,7 +22,8 @@ a scalar relation, and a target. Scalar targets and collections for membership
 relations are supported.
 """
 function event_signature_supported(parameters::NamedTuple)
-    return any(_event_rows, values(parameters)) && !isempty(_event_condition_options(parameters))
+    return any(_event_rows, values(parameters)) &&
+           !isempty(_event_condition_options(parameters))
 end
 
 """
@@ -35,14 +37,15 @@ AbstractICN optimizer to select the network's weights.
 """
 function learnable_event_composition(parameters::NamedTuple)
     matrices = Tuple((ParameterReference(name), matrix)
-        for (name, matrix) in pairs(parameters) if _event_rows(matrix))
+    for (name, matrix) in pairs(parameters) if _event_rows(matrix))
     conditions = _event_condition_options(parameters)
     (isempty(matrices) || isempty(conditions)) &&
         throw(ArgumentError("event expressions require numeric aligned rows and a scalar condition"))
     for (_, matrix) in matrices
         Base.require_one_based_indexing(matrix)
     end
-    rows = Tuple((reference, row) for (reference, matrix) in matrices for row in axes(matrix, 1))
+    rows = Tuple((reference, row) for (reference, matrix) in matrices
+    for row in axes(matrix, 1))
     choices = (;
         endpoint_row = rows,
         magnitude_row = (rows..., nothing),
@@ -58,7 +61,7 @@ function learnable_event_composition(parameters::NamedTuple)
         condition_operands = conditions,
         condition = (:condition_residual, :violation_indicator),
         weighting = (:identity, :multiply),
-        reduction = (:maximum, :sum),
+        reduction = (:maximum, :sum)
     )
     return _primitive_network(Val(:event), choices, keys(parameters))
 end
@@ -82,7 +85,8 @@ function _primitive_ir(::Val{:event}, selected, parameters)
         EventPrimitive(:stop_magnitude, :negate, (:start_magnitude,)),
         EventPrimitive(:start_count, :unit_values, (x,)),
         EventPrimitive(:stop_count, :negate, (:start_count,)),
-        EventPrimitive(:start_events, :zip_events, (:starts, :start_magnitude, :start_count)),
+        EventPrimitive(:start_events, :zip_events, (
+            :starts, :start_magnitude, :start_count)),
         EventPrimitive(:stop_events, :zip_events, (:stops, :stop_magnitude, :stop_count)),
         EventPrimitive(:events, :concatenate, (:start_events, :stop_events)),
         EventPrimitive(:ordered_events, selected.order, (:events,)),
@@ -111,8 +115,9 @@ function _primitive_ir(::Val{:event}, selected, parameters)
         EventPrimitive(:residuals, selected.condition,
             (:loads, selected.condition_operands...)),
         EventPrimitive(:scores, selected.weighting,
-            selected.weighting === :multiply ? (:residuals, :segment_widths) : (:residuals,)),
-        EventPrimitive(:result, selected.reduction, (:scores,)),
+            selected.weighting === :multiply ? (:residuals, :segment_widths) :
+            (:residuals,)),
+        EventPrimitive(:result, selected.reduction, (:scores,))
     ]
     return EventCompositionIR(nodes, sort!(collect(parameters); by = string))
 end
@@ -147,7 +152,9 @@ function _primitive(::Val{:widen_values}, values)
     end
 end
 
-_primitive(::Val{:zip_events}, keys, magnitudes, counts) = collect(zip(keys, magnitudes, counts))
+function _primitive(::Val{:zip_events}, keys, magnitudes, counts)
+    collect(zip(keys, magnitudes, counts))
+end
 _primitive(::Val{:concatenate}, first, second) = vcat(first, second)
 _primitive(::Val{:sort_by_key}, events) = sort(events; by = first)
 _primitive(::Val{:event_keys}, events) = map(first, events)
@@ -168,30 +175,34 @@ function _primitive(::Val{:group_equal_keys}, keys)
     return groups
 end
 
-_primitive(::Val{:group_representatives}, values, groups) =
+function _primitive(::Val{:group_representatives}, values, groups)
     eltype(values)[values[first(group)] for group in groups]
-_primitive(::Val{:sum_groups}, values, groups) =
+end
+function _primitive(::Val{:sum_groups}, values, groups)
     eltype(values)[sum(view(values, group)) for group in groups]
+end
 _primitive(::Val{:prefix_sum}, values) = cumsum(values)
 _primitive(::Val{:successive_difference}, keys) = diff(keys)
-_primitive(::Val{:at_segment_origins}, states, widths) =
-    view(states, axes(widths, 1))
-_primitive(::Val{:zip_segments}, loads, widths) = map(WeightedIntervalSegment, loads, widths)
+_primitive(::Val{:at_segment_origins}, states, widths) = view(states, axes(widths, 1))
+function _primitive(::Val{:zip_segments}, loads, widths)
+    map(WeightedIntervalSegment, loads, widths)
+end
 _primitive(::Val{:positive_values}, values) = map(value -> value > zero(value), values)
 _primitive(::Val{:intersect_masks}, first, second) = first .& second
 _primitive(::Val{:select_masked}, values, mask) = values[mask]
 
 function _primitive(::Val{:append_exterior_witness},
-    segments::AbstractVector{WeightedIntervalSegment{L, W}}) where {L,W}
+        segments::AbstractVector{WeightedIntervalSegment{L, W}}) where {L, W}
     return vcat(segments, WeightedIntervalSegment(zero(L), one(W)))
 end
 
 _primitive(::Val{:loads}, segments) = _segment_loads(segments)
 _primitive(::Val{:widths}, segments) = _segment_widths(segments)
-_primitive(::Val{:condition_residual}, loads, op, val) =
+function _primitive(::Val{:condition_residual}, loads, op, val)
     map(load -> _condition_residual(load, val, op), loads)
-_primitive(::Val{:violation_indicator}, loads, op, val) =
-    map(load -> !op(load, val), loads)
-_primitive(::Val{:multiply}, residuals, widths) =
+end
+_primitive(::Val{:violation_indicator}, loads, op, val) = map(load -> !op(load, val), loads)
+function _primitive(::Val{:multiply}, residuals, widths)
     map((residual, width) -> iszero(residual) ? zero(residual) : residual * width,
         residuals, widths)
+end

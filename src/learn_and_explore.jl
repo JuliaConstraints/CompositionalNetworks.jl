@@ -7,9 +7,9 @@ explored assignment into its own vector. Exploration callback errors propagate;
 this helper adds no independent time/sample bound to the domain explorer.
 """
 function generate_configurations(
-    concept::Function,
-    domains::Vector{<:DiscreteDomain};
-    parameters...,
+        concept::Function,
+        domains::Vector{<:DiscreteDomain};
+        parameters...
 )::Configurations
     output = explore(domains, concept; parameters...)
     return Set([Solution.(collect.(output[1]))..., NonSolution.(collect.(output[2]))...])
@@ -28,14 +28,14 @@ Empty domains fail the maximum-domain calculation. Forward the candidate observe
 and concept parameters; no additional backend is selected implicitly.
 """
 function explore_learn(
-    domains::Vector{<:DiscreteDomain},
-    concept::Function,
-    optimizer_config::T;
-    icn = ICN(; parameters = [:dom_size, :num_variables]),
-    configurations = nothing,
-    metric_function = [hamming, manhattan],
-    candidate_observer = nothing,
-    parameters...,
+        domains::Vector{<:DiscreteDomain},
+        concept::Function,
+        optimizer_config::T;
+        icn = ICN(; parameters = [:dom_size, :num_variables]),
+        configurations = nothing,
+        metric_function = [hamming, manhattan],
+        candidate_observer = nothing,
+        parameters...
 ) where {T <: AbstractOptimizer}
     #=
     if :vals in icn.parameters && haskey(parameters, :vals)
@@ -79,7 +79,7 @@ function explore_learn(
         optimizer_config;
         candidate_observer,
         icn.constants...,
-        parameters...,
+        parameters...
     )
     # end
 end

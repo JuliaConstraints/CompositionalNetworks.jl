@@ -15,8 +15,8 @@ Structural invalidity is not a candidate penalty function. This metric permits
 constructive feasibility learning independently of Hamming or Manhattan accuracy.
 """
 function zero_set_loss(
-    icn::AbstractICN, configurations::Configurations, solution_vector = nothing;
-    weights_validity::Bool = true, parameters...)
+        icn::AbstractICN, configurations::Configurations, solution_vector = nothing;
+        weights_validity::Bool = true, parameters...)
     weights_validity || return Inf
     loss = 0
     for config in configurations
@@ -35,16 +35,16 @@ Hamming distance to known solutions. Return `Inf` immediately for invalid weight
 The solution vector must be nonempty; evaluate/distance errors propagate.
 """
 function hamming(
-    icn::AbstractICN,
-    configurations::Configurations,
-    solution_vector;
-    weights_validity::Bool = true,
-    parameters...,
+        icn::AbstractICN,
+        configurations::Configurations,
+        solution_vector;
+        weights_validity::Bool = true,
+        parameters...
 )
     weights_validity || return Inf
     return sum(
         x -> abs(evaluate(icn, x; parameters...) - hamming(x.x, solution_vector)),
-        configurations,
+        configurations
     )
 end
 
@@ -73,16 +73,16 @@ invalid weights. A domain size of one leaves a zero denominator; this metric
 does not special-case it. Known solutions must be nonempty.
 """
 function manhattan(
-    icn::AbstractICN,
-    configurations::Configurations,
-    solution_vector;
-    weights_validity::Bool = true,
-    parameters...,
+        icn::AbstractICN,
+        configurations::Configurations,
+        solution_vector;
+        weights_validity::Bool = true,
+        parameters...
 )
     weights_validity || return Inf
     return sum(
         x -> abs(evaluate(icn, x; parameters...) - manhattan(x.x, solution_vector)),
-        configurations,
+        configurations
     ) / (get(icn.constants, :dom_size, 2) - 1)
 end
 
@@ -101,7 +101,7 @@ weights_bias(x) = sum(p -> p[1] * log2(1.0 + p[2]), enumerate(x)) / length(x)^4
 
     configurations = Set{Configuration}([
         Solution([1, 2]),
-        NonSolution([1, 1]),
+        NonSolution([1, 1])
     ])
     network = ICN()
     solution_vector = [[1, 2]]

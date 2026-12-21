@@ -1,13 +1,13 @@
 const _PRIMITIVE_RECORD_FORMAT = "primitive-icn"
 const _PRIMITIVE_RECORD_VERSION = 1
 const _PRIMITIVE_RECORD_FIELDS = (
-    "format", "version", "parameters", "nodes", "constants",
+    "format", "version", "parameters", "nodes", "constants"
 )
 const _PRIMITIVE_RECORD_NODE_FIELDS = ("name", "operation", "operands")
 
 # This is the operation grammar emitted by primitive_wiring_candidates.  Keeping
 # the arity here also rejects malformed records before symbolic validation.
-const _PRIMITIVE_RECORD_ARITY = Dict{Symbol,Int}(
+const _PRIMITIVE_RECORD_ARITY = Dict{Symbol, Int}(
     :exact_numeric_sum => 1, :exact_minimum => 1, :exact_maximum => 1,
     :absolute_values => 1, :distinct_values => 1, :value_count => 1,
     :select_membership => 3, :add => 2, :subtract => 2, :multiply_aligned => 2,
@@ -18,12 +18,12 @@ const _PRIMITIVE_RECORD_ARITY = Dict{Symbol,Int}(
     :gather => 3, :gather_columns => 3, :pair_row => 1,
     :add_pair_values_to_rows => 2, :compare_pair_rows => 3,
     :compare_cross_rows => 3, :reduce_boolean_axis => 3,
-    :reduce_boolean_score => 2,
+    :reduce_boolean_score => 2
 )
 
 const _PRIMITIVE_RECORD_OPERATORS = (
     ("==", (==)), ("!=", (!=)), ("<", (<)), ("<=", (<=)),
-    (">", (>)), (">=", (>=)), ("in", (in)), ("∉", (∉)),
+    (">", (>)), (">=", (>=)), ("in", (in)), ("∉", (∉))
 )
 
 function _primitive_record_check_symbol(value::Symbol, context)
@@ -41,7 +41,8 @@ function _primitive_record_parse_symbol(value, context)
 end
 
 function _primitive_record_parameter_names(value, parser)
-    value isa AbstractVector || throw(ArgumentError("primitive parameters must be an array"))
+    value isa AbstractVector ||
+        throw(ArgumentError("primitive parameters must be an array"))
     names = Symbol[]
     seen = Set{Symbol}()
     for item in value
@@ -59,26 +60,30 @@ function _primitive_record_index(index::Integer)
     index isa Bool && throw(ArgumentError("Boolean primitive indices are unsupported"))
     return _record_constant(index)
 end
-_primitive_record_index(::Colon) = Dict{String,Any}("type" => "colon")
+_primitive_record_index(::Colon) = Dict{String, Any}("type" => "colon")
 _primitive_record_index(index::Vector{Int64}) = _record_constant(index)
 function _primitive_record_index(index::UnitRange{Int64})
-    return Dict{String,Any}(
-        "type" => "unit_range", "first" => first(index), "last" => last(index),
+    return Dict{String, Any}(
+        "type" => "unit_range", "first" => first(index), "last" => last(index)
     )
 end
-function _primitive_record_index(index::StepRange{Int64,Int64})
-    return Dict{String,Any}(
+function _primitive_record_index(index::StepRange{Int64, Int64})
+    return Dict{String, Any}(
         "type" => "step_range", "first" => first(index),
-        "step" => step(index), "last" => last(index),
+        "step" => step(index), "last" => last(index)
     )
 end
-_primitive_record_index(index::Base.OneTo{Int64}) =
-    Dict{String,Any}("type" => "one_to", "last" => last(index))
-_primitive_record_index(index::Tuple) =
-    Dict{String,Any}("type" => "index_tuple", "items" => _primitive_record_indices(index))
-_primitive_record_index(index) = throw(ArgumentError(
-    "unsupported primitive index type: $(typeof(index))"
-))
+function _primitive_record_index(index::Base.OneTo{Int64})
+    Dict{String, Any}("type" => "one_to", "last" => last(index))
+end
+function _primitive_record_index(index::Tuple)
+    Dict{String, Any}("type" => "index_tuple", "items" => _primitive_record_indices(index))
+end
+function _primitive_record_index(index)
+    throw(ArgumentError(
+        "unsupported primitive index type: $(typeof(index))"
+    ))
+end
 
 function _primitive_record_indices(indices)
     indices isa Tuple || throw(ArgumentError("primitive reference indices must be a tuple"))
@@ -112,7 +117,8 @@ function _primitive_record_restore_index(value)
     elseif tag == "index_tuple"
         _record_exact_keys(data, ("type", "items"), "tuple index")
         items = data["items"]
-        items isa AbstractVector || throw(ArgumentError("tuple index items must be an array"))
+        items isa AbstractVector ||
+            throw(ArgumentError("tuple index items must be an array"))
         return Tuple([_primitive_record_restore_index(item) for item in items])
     end
     index = _restore_constant(data)
@@ -122,15 +128,17 @@ function _primitive_record_restore_index(value)
 end
 
 function _primitive_record_restore_indices(value)
-    value isa AbstractVector || throw(ArgumentError("primitive reference indices must be an array"))
+    value isa AbstractVector ||
+        throw(ArgumentError("primitive reference indices must be an array"))
     return Tuple([_primitive_record_restore_index(item) for item in value])
 end
 
-_primitive_record_operand(operand::Symbol) =
-    Dict{String,Any}("type" => "node", "name" => string(operand))
+function _primitive_record_operand(operand::Symbol)
+    Dict{String, Any}("type" => "node", "name" => string(operand))
+end
 function _primitive_record_operand(operand::InputReference)
-    return Dict{String,Any}(
-        "type" => "input", "indices" => _primitive_record_indices(operand.indices),
+    return Dict{String, Any}(
+        "type" => "input", "indices" => _primitive_record_indices(operand.indices)
     )
 end
 function _primitive_record_operand(operand::ParameterReference)
@@ -138,8 +146,8 @@ function _primitive_record_operand(operand::ParameterReference)
     isempty(operand.indices) || throw(ArgumentError(
         "indexed parameter references are not supported by primitive records"
     ))
-    return Dict{String,Any}(
-        "type" => "parameter", "name" => string(operand.name), "indices" => Any[],
+    return Dict{String, Any}(
+        "type" => "parameter", "name" => string(operand.name), "indices" => Any[]
     )
 end
 function _primitive_record_operand(operand::Val)
@@ -150,16 +158,18 @@ function _primitive_record_operand(operand::Val)
     else
         throw(ArgumentError("unsupported primitive Val operand"))
     end
-    return Dict{String,Any}("type" => "val", "value" => value)
+    return Dict{String, Any}("type" => "val", "value" => value)
 end
 function _primitive_record_operand(operand::Function)
     for (name, operator) in _PRIMITIVE_RECORD_OPERATORS
-        operand === operator && return Dict{String,Any}("type" => "operator", "name" => name)
+        operand === operator &&
+            return Dict{String, Any}("type" => "operator", "name" => name)
     end
     throw(ArgumentError("opaque function operands are not supported"))
 end
-_primitive_record_operand(operand) =
-    Dict{String,Any}("type" => "literal", "value" => _record_constant(operand))
+function _primitive_record_operand(operand)
+    Dict{String, Any}("type" => "literal", "value" => _record_constant(operand))
+end
 
 function _primitive_record_restore_operand(value, parameters, seen)
     data = _record_dict(value, "primitive operand")
@@ -168,7 +178,8 @@ function _primitive_record_restore_operand(value, parameters, seen)
     if tag == "node"
         _record_exact_keys(data, ("type", "name"), "node operand")
         name = _primitive_record_parse_symbol(data["name"], "node operand name")
-        name in seen || throw(ArgumentError("node operand does not reference an earlier node: $name"))
+        name in seen ||
+            throw(ArgumentError("node operand does not reference an earlier node: $name"))
         return name
     elseif tag == "input"
         _record_exact_keys(data, ("type", "indices"), "input operand")
@@ -199,7 +210,8 @@ function _primitive_record_restore_operand(value, parameters, seen)
     elseif tag == "literal"
         _record_exact_keys(data, ("type", "value"), "literal operand")
         operand = _restore_constant(data["value"])
-        operand isa Symbol && throw(ArgumentError("literal Symbol operands are unsupported"))
+        operand isa Symbol &&
+            throw(ArgumentError("literal Symbol operands are unsupported"))
         return operand
     end
     throw(ArgumentError("unknown primitive operand type: $tag"))
@@ -215,16 +227,17 @@ function _primitive_record_port(value, membership_enabled)
         return _INPUT_PORT
     elseif value isa AbstractMatrix{<:Real}
         return PrimitivePort(:matrix_input, ())
-    elseif value isa Tuple{Integer,Integer}
+    elseif value isa Tuple{Integer, Integer}
         return PrimitivePort(:window_layout, ())
     end
     return nothing
 end
 
 function _primitive_record_sources(nodes, constants)
-    sources = Dict{Any,PrimitivePort}()
+    sources = Dict{Any, PrimitivePort}()
     membership_enabled = any(node -> node.operation === :scalar_membership_violation, nodes)
     for node in nodes, operand in node.operands
+
         operand isa ParameterReference || continue
         haskey(constants, operand.name) || continue
         port = _primitive_record_port(constants[operand.name], membership_enabled)
@@ -237,7 +250,7 @@ function _primitive_record_checked_ir(nodes, parameters, constants)
     sources = _primitive_record_sources(nodes, constants)
     try
         return _checked_primitive_ir(
-            Val(:wired_graph), nodes, parameters; sources = sources,
+            Val(:wired_graph), nodes, parameters; sources = sources
         )
     catch error
         throw(ArgumentError("invalid wired primitive graph: " * sprint(showerror, error)))
@@ -291,23 +304,22 @@ reference that needs a symbolic port must have a representable default in
 function composition_record(decoded::DecodedPrimitiveICN{:wired_graph})
     ir = decoded.ir
     parameters = _primitive_record_parameter_names(
-        ir.parameters, _primitive_record_check_symbol,
+        ir.parameters, _primitive_record_check_symbol
     )
     all(key -> key isa Symbol, keys(decoded.constants)) ||
         throw(ArgumentError("primitive constant names must be Symbols"))
     _primitive_record_validate_graph(ir.nodes, parameters, decoded.constants)
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "format" => _PRIMITIVE_RECORD_FORMAT,
         "version" => _PRIMITIVE_RECORD_VERSION,
         "parameters" => String[string(name) for name in parameters],
-        "nodes" => [
-            Dict{String,Any}(
-                "name" => string(node.name),
-                "operation" => string(node.operation),
-                "operands" => Any[_primitive_record_operand(operand) for operand in node.operands],
-            ) for node in ir.nodes
-        ],
-        "constants" => _record_constant(decoded.constants),
+        "nodes" => [Dict{String, Any}(
+             "name" => string(node.name),
+             "operation" => string(node.operation),
+             "operands" => Any[_primitive_record_operand(operand)
+                 for operand in node.operands]
+         ) for node in ir.nodes],
+        "constants" => _record_constant(decoded.constants)
     )
 end
 
@@ -315,7 +327,7 @@ function _primitive_record_restore_constants(value)
     constants = _restore_constant(value)
     constants isa AbstractDict ||
         throw(ArgumentError("primitive constants must be a dictionary"))
-    result = Dict{Symbol,Any}()
+    result = Dict{Symbol, Any}()
     for (key, item) in constants
         key isa Symbol || throw(ArgumentError("primitive constant names must be Symbols"))
         result[key] = item
@@ -331,7 +343,7 @@ function _restore_primitive(record)
     _record_int(data["version"], "primitive record version") == _PRIMITIVE_RECORD_VERSION ||
         throw(ArgumentError("unsupported primitive record version"))
     parameters = _primitive_record_parameter_names(
-        data["parameters"], _primitive_record_parse_symbol,
+        data["parameters"], _primitive_record_parse_symbol
     )
     parameter_set = Set(parameters)
     constants = _primitive_record_restore_constants(data["constants"])
@@ -353,7 +365,7 @@ function _restore_primitive(record)
             throw(ArgumentError("wrong operand count for primitive operation: $operation"))
         operands = Tuple(
             _primitive_record_restore_operand(operand, parameter_set, seen)
-            for operand in operand_data
+        for operand in operand_data
         )
         push!(nodes, CompositionPrimitive(name, operation, operands))
         push!(seen, name)

@@ -14,11 +14,11 @@ function _record_select_operations!(network, operations)
     return network
 end
 
-function _record_test_network(constants = Dict{Symbol,Any}(); filtered = false)
+function _record_test_network(constants = Dict{Symbol, Any}(); filtered = false)
     network = ICN(;
         parameters = [:dom_size, :numvars, :val],
         parameter_values = filtered ? (; val = [0, 1]) : (; val = 0),
-        constants = constants,
+        constants = constants
     )
     return _record_select_operations!(
         network, (:count_equal_left, :sum, :count_positive, :id)
@@ -26,7 +26,7 @@ function _record_test_network(constants = Dict{Symbol,Any}(); filtered = false)
 end
 
 @testset "Composition records round-trip through TOML" begin
-    constants = Dict{Symbol,Any}(
+    constants = Dict{Symbol, Any}(
         :integer => Int64(4),
         :float => 2.5,
         :bool => true,
@@ -38,14 +38,14 @@ end
         :any_vector => Any[1, "two", :three],
         :tuple => (1, "two"),
         :namedtuple => (a = 1, b = "x"),
-        :dict => Dict{Symbol,Int64}(:a => 1, :b => 2),
+        :dict => Dict{Symbol, Int64}(:a => 1, :b => 2),
         :empty_dict => Dict(),
-        :nested => Dict{String,Any}("x" => Int64[1, 2]),
+        :nested => Dict{String, Any}("x" => Int64[1, 2])
     )
     network = _record_test_network(constants; filtered = true)
     compiled = composition(network; name = :record_roundtrip_test)
     record = composition_record(compiled)
-    @test record isa Dict{String,Any}
+    @test record isa Dict{String, Any}
     @test record["version"] == 1
 
     restored = restore_composition(TOML.parse(sprint(io -> TOML.print(io, record))))
@@ -71,10 +71,10 @@ end
     @test_throws ArgumentError composition_record(Composition(identity, [[:id]]))
     manual = Composition(
         identity, composition_ir(network), network,
-        Dict{Tuple{Symbol,String,Bool},String}(),
+        Dict{Tuple{Symbol, String, Bool}, String}()
     )
     @test_throws ArgumentError composition_record(manual)
-    opaque_network = _record_test_network(Dict{Symbol,Any}(:callback => identity))
+    opaque_network = _record_test_network(Dict{Symbol, Any}(:callback => identity))
     @test_throws ArgumentError composition_record(composition(opaque_network))
 
     custom_layer = LayerCore(
@@ -83,12 +83,12 @@ end
     custom_network = ICN(;
         parameters = [:dom_size, :numvars, :val],
         layers = [custom_layer, Arithmetic, Aggregation, Comparison],
-        connection = UInt32[1, 2, 3, 4],
+        connection = UInt32[1, 2, 3, 4]
     )
     _record_select_operations!(custom_network, (:id, :sum, :count_positive, :id))
     custom_compiled = Composition(
         identity, composition_ir(custom_network), custom_network,
-        Dict{Tuple{Symbol,String,Bool},String}(),
+        Dict{Tuple{Symbol, String, Bool}, String}()
     )
     @test_throws ArgumentError composition_record(custom_compiled)
 
@@ -114,7 +114,7 @@ end
     bad["connection"][1] = -1
     @test_throws ArgumentError restore_composition(bad)
     bad = deepcopy(record)
-    bad["constants"] = Dict{String,Any}()
+    bad["constants"] = Dict{String, Any}()
     @test_throws ArgumentError restore_composition(bad)
     bad = deepcopy(record)
     bad["extra"] = true

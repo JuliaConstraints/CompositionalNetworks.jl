@@ -7,7 +7,7 @@ end
 
 "Allocate the reusable matrix consumed by an in-place compiled composition."
 function composition_workspace(icn::AbstractICN, input_length::Integer;
-    type::Type = Float64)
+        type::Type = Float64)
     if length(icn.layers) == 5 && first(icn.layers).name === :EventMap
         return EventProfileWorkspace(
             Vector{Tuple{type, type}}(undef, 2input_length)
@@ -40,8 +40,8 @@ Base.size(column::_WorkspaceColumn) = (column.rows,)
 """
 Read a workspace-column entry from its retained matrix without copying. The caller must supply a valid active row index.
 """
-@inline Base.getindex(column::_WorkspaceColumn, index::Int) =
-    @inbounds column.workspace[index, column.column]
+@inline Base.getindex(column::_WorkspaceColumn, index::Int) = @inbounds column.workspace[
+    index, column.column]
 """
 Write a workspace-column entry into its retained matrix and return the value. The caller must supply valid row/column storage; this mutates shared scratch.
 """
@@ -121,6 +121,7 @@ end
 function _transform!(::Val{:block_local_indices}, output, x; dim, parameters...)
     blocks, width = _block_layout(x, Int(dim))
     @inbounds for block in 0:(blocks - 1), local_index in 1:width
+
         output[block * width + local_index] = local_index
     end
     return output
@@ -199,7 +200,7 @@ end
 Workspace-free count of nodes without a predecessor.
 """
 function _functional_graph_predecessor_penalty(
-    x; op = nothing, val = nothing, parameters...)
+        x; op = nothing, val = nothing, parameters...)
     Base.require_one_based_indexing(x)
     missing = 0
     @inbounds for target in eachindex(x)
@@ -216,7 +217,7 @@ end
 Workspace-free count of active nodes outside the first active orbit.
 """
 function _functional_graph_orbit_penalty(
-    x; op = nothing, val = nothing, parameters...)
+        x; op = nothing, val = nothing, parameters...)
     Base.require_one_based_indexing(x)
     n = length(x)
     first_active = findfirst(index -> x[index] != index, eachindex(x))
@@ -251,8 +252,9 @@ function _nonfixed_condition_penalty(x, op::F, val) where {F}
     return _condition_residual(active, val, op)
 end
 
-_nonfixed_condition_penalty(x; op, val, parameters...) =
+function _nonfixed_condition_penalty(x; op, val, parameters...)
     _nonfixed_condition_penalty(x, op, val)
+end
 
 """
 Duplicate count among absolute distances of disjoint adjacent pairs.
@@ -283,10 +285,10 @@ for (name, predicate, side) in (
     (:count_great_right, :(>), :right),
     (:count_equal_left, :(==), :left),
     (:count_less_left, :(<), :left),
-    (:count_great_left, :(>), :left),
+    (:count_great_left, :(>), :left)
 )
     @eval function _transform!(::Val{$(QuoteNode(name))}, output, x;
-        parameters...)
+            parameters...)
         @inbounds for i in eachindex(x, output)
             first_index = $(QuoteNode(side)) === :right ? i + 1 : firstindex(x)
             last_index = $(QuoteNode(side)) === :right ? lastindex(x) : i - 1
@@ -299,10 +301,10 @@ end
 for (name, predicate) in (
     (:count_equal, :(==)),
     (:count_less, :(<)),
-    (:count_great, :(>)),
+    (:count_great, :(>))
 )
     @eval function _transform!(::Val{$(QuoteNode(name))}, output, x;
-        parameters...)
+            parameters...)
         @inbounds for i in eachindex(x, output)
             output[i] = _count_relation_except($predicate, x, x[i], i)
         end
@@ -313,10 +315,10 @@ end
 for (name, predicate) in (
     (:count_equal_val, :(==)),
     (:count_less_val, :(<)),
-    (:count_great_val, :(>)),
+    (:count_great_val, :(>))
 )
     @eval function _transform!(::Val{$(QuoteNode(name))}, output, x; val,
-        parameters...)
+            parameters...)
         @inbounds for i in eachindex(x, output)
             output[i] = _count_relation_except($predicate, x, x[i] + val, i)
         end
@@ -454,7 +456,7 @@ function _aggregate(::Val{:count_positive}, workspace, rows::Int; parameters...)
 end
 
 function _aggregate(::Val{:count_op_val}, workspace, rows::Int; val, op,
-    parameters...)
+        parameters...)
     value = 0
     @inbounds for row in 1:rows
         value += op(workspace[row, 1], val)
@@ -490,7 +492,9 @@ function _aggregate_input(::Val{:sum}, x; parameters...)
 end
 
 _aggregate_input(::Val{:count_elements}, x; parameters...) = length(x)
-_aggregate_input(::Val{:first_or_zero}, x; parameters...) = isempty(x) ? zero(eltype(x)) : first(x)
+function _aggregate_input(::Val{:first_or_zero}, x; parameters...)
+    isempty(x) ? zero(eltype(x)) : first(x)
+end
 _aggregate_input(::Val{:argmin}, x; parameters...) = isempty(x) ? 0 : argmin(x)
 _aggregate_input(::Val{:argmax}, x; parameters...) = isempty(x) ? 0 : argmax(x)
 
@@ -564,7 +568,7 @@ for operation in (
     :count_equal_val,
     :count_less_val,
     :count_great_val,
-    :count_bounding_val,
+    :count_bounding_val
 )
     @eval _is_pairwise_count(::Val{$(QuoteNode(operation))}) = true
 end
@@ -627,6 +631,7 @@ end
 function _aggregate_pairwise_sum(::Val{operations}, x; parameters...) where {operations}
     total = 0
     @inbounds for i in eachindex(x), j in eachindex(x)
+
         total += _pairwise_counts(operations, x, i, j; parameters...)
     end
     return total
@@ -644,7 +649,7 @@ for operation in (
     :contiguous_vars_minus,
     :contiguous_vars_minus_rev,
     :var_minus_vals,
-    :vals_minus_var,
+    :vals_minus_var
 )
     @eval _is_elementwise(::Val{$(QuoteNode(operation))}) = true
 end
@@ -654,18 +659,18 @@ _is_elementwise(operation::Symbol) = _is_elementwise(Val(operation))
 Evaluate an elementwise primitive at one valid input index, including adjacent differences and scalar/collection residuals. The final adjacent-difference entry contributes zero.
 """
 @inline _elementwise_value(::Val{:id}, x, i; parameters...) = @inbounds x[i]
-@inline _elementwise_value(::Val{:positive_part}, x, i; parameters...) =
-    @inbounds max(zero(x[i]), x[i])
-@inline _elementwise_value(::Val{:var_minus_val}, x, i; val, parameters...) =
-    @inbounds max(0, x[i] - val)
-@inline _elementwise_value(::Val{:val_minus_var}, x, i; val, parameters...) =
-    @inbounds max(0, val - x[i])
+@inline _elementwise_value(::Val{:positive_part}, x, i; parameters...) = @inbounds max(
+    zero(x[i]), x[i])
+@inline _elementwise_value(::Val{:var_minus_val}, x, i; val, parameters...) = @inbounds max(
+    0, x[i] - val)
+@inline _elementwise_value(::Val{:val_minus_var}, x, i; val, parameters...) = @inbounds max(
+    0, val - x[i])
 @inline function _elementwise_value(
-    ::Val{:contiguous_vars_minus}, x, i; parameters...)
+        ::Val{:contiguous_vars_minus}, x, i; parameters...)
     return i == lastindex(x) ? 0 : @inbounds max(0, x[i] - x[i + 1])
 end
 @inline function _elementwise_value(
-    ::Val{:contiguous_vars_minus_rev}, x, i; parameters...)
+        ::Val{:contiguous_vars_minus_rev}, x, i; parameters...)
     return i == lastindex(x) ? 0 : @inbounds max(0, x[i + 1] - x[i])
 end
 @inline function _elementwise_value(::Val{:var_minus_vals}, x, i; vals, parameters...)
@@ -688,12 +693,12 @@ Sum or multiply selected elementwise values at one index without materializing t
 @inline _elementwise_combine(::Tuple{}, ::Val{:sum}, x, i; parameters...) = 0
 @inline _elementwise_combine(::Tuple{}, ::Val{:product}, x, i; parameters...) = 1
 @inline function _elementwise_combine(
-    operations::Tuple, arithmetic::Val{:sum}, x, i; parameters...)
+        operations::Tuple, arithmetic::Val{:sum}, x, i; parameters...)
     return _elementwise_value(Val(first(operations)), x, i; parameters...) +
            _elementwise_combine(Base.tail(operations), arithmetic, x, i; parameters...)
 end
 @inline function _elementwise_combine(
-    operations::Tuple, arithmetic::Val{:product}, x, i; parameters...)
+        operations::Tuple, arithmetic::Val{:product}, x, i; parameters...)
     return _elementwise_value(Val(first(operations)), x, i; parameters...) *
            _elementwise_combine(Base.tail(operations), arithmetic, x, i; parameters...)
 end
@@ -702,7 +707,7 @@ end
 Fuse transformation combination and aggregation in a single input traversal. Supports sum, counts and extrema; empty extrema use `typemax(eltype(x))`. Does not mutate values.
 """
 function _aggregate_elementwise(
-    ::Val{operations}, arithmetic, ::Val{:sum}, x; parameters...
+        ::Val{operations}, arithmetic, ::Val{:sum}, x; parameters...
 ) where {operations}
     value = zero(eltype(x))
     @inbounds for i in eachindex(x)
@@ -711,7 +716,7 @@ function _aggregate_elementwise(
     return value
 end
 function _aggregate_elementwise(
-    ::Val{operations}, arithmetic, ::Val{:count_positive}, x; parameters...
+        ::Val{operations}, arithmetic, ::Val{:count_positive}, x; parameters...
 ) where {operations}
     value = 0
     @inbounds for i in eachindex(x)
@@ -720,7 +725,7 @@ function _aggregate_elementwise(
     return value
 end
 function _aggregate_elementwise(
-    ::Val{operations}, arithmetic, ::Val{:count_zero}, x; parameters...
+        ::Val{operations}, arithmetic, ::Val{:count_zero}, x; parameters...
 ) where {operations}
     value = 0
     @inbounds for i in eachindex(x)
@@ -729,7 +734,7 @@ function _aggregate_elementwise(
     return value
 end
 function _aggregate_elementwise(
-    ::Val{operations}, arithmetic, ::Val{:count_op_val}, x; val, op, parameters...
+        ::Val{operations}, arithmetic, ::Val{:count_op_val}, x; val, op, parameters...
 ) where {operations}
     value = 0
     @inbounds for i in eachindex(x)
@@ -739,8 +744,8 @@ function _aggregate_elementwise(
     return value
 end
 function _aggregate_elementwise(
-    ::Val{operations}, arithmetic,
-    aggregation::Union{Val{:minimum}, Val{:maximum}}, x; parameters...,
+        ::Val{operations}, arithmetic,
+        aggregation::Union{Val{:minimum}, Val{:maximum}}, x; parameters...
 ) where {operations}
     isempty(x) && return typemax(eltype(x))
     first = firstindex(x)
@@ -805,8 +810,9 @@ end
 @inline _filter_keep(::Val{:filter_less_val}, x, i; val, parameters...) = x[i] < val
 @inline _filter_keep(::Val{:filter_le_val}, x, i; val, parameters...) = x[i] <= val
 @inline _filter_keep(::Val{:filter_ne_val}, x, i; val, parameters...) = x[i] != val
-@inline _filter_keep(::Val{:filter_equal_filter_val}, x, i; filter_val, parameters...) =
-    x[i] == filter_val
+@inline _filter_keep(
+    ::Val{:filter_equal_filter_val}, x, i; filter_val, parameters...) = x[i] ==
+                                                                        filter_val
 @inline _filter_keep(::Val{:filter_equal_vals}, x, i; vals, parameters...) = x[i] in vals
 @inline _filter_keep(::Val{:filter_ne_vals}, x, i; vals, parameters...) = !(x[i] in vals)
 @inline function _filter_keep(::Val{:filter_op_vals}, x, i; vals, op, parameters...)
@@ -860,12 +866,13 @@ function _aggregate_filter(operation, ::Val{:count_op_val}, x; val, op, paramete
 end
 
 function _aggregate_filter(operation, aggregation::Union{Val{:minimum}, Val{:maximum}}, x;
-    parameters...)
+        parameters...)
     found = false
     value = typemax(eltype(x))
     @inbounds for i in eachindex(x)
         _filter_keep(operation, x, i; parameters...) || continue
-        value = found ? (aggregation isa Val{:minimum} ? min(value, x[i]) : max(value, x[i])) : x[i]
+        value = found ?
+                (aggregation isa Val{:minimum} ? min(value, x[i]) : max(value, x[i])) : x[i]
         found = true
     end
     return found ? value : typemax(eltype(x))
@@ -883,14 +890,14 @@ Evaluate one aligned decision/parameter pair as identity, absolute difference (`
 """
 Read aligned entries at index i and apply the selected paired scalar primitive. Shape/index validation belongs to the aggregate caller.
 """
-@inline _paired_value(operation, x, pair_vars, i) =
-    @inbounds _paired_scalar(operation, x[i], pair_vars[i])
+@inline _paired_value(operation, x, pair_vars, i) = @inbounds _paired_scalar(
+    operation, x[i], pair_vars[i])
 
 """
 Reduce adjacent margins `x[i] + pair_vars[i] - x[i+1]` after same-axes and one-based checks. Inputs shorter than two return zero; maximum starts at zero, while minimum starts at Inf.
 """
 function _aggregate_adjacent_left_affine(
-    aggregation, x; pair_vars, parameters...)
+        aggregation, x; pair_vars, parameters...)
     axes(x) == axes(pair_vars) || throw(DimensionMismatch(
         "adjacent affine values and parameters must have the same axes"
     ))
@@ -933,8 +940,8 @@ end
 
 for aggregation in (:sum, :count_zero, :count_positive, :minimum, :maximum)
     @eval function _aggregate_paired(
-        ::Val{:adjacent_left_affine_margins}, operation::Val{$(QuoteNode(aggregation))}, x;
-        pair_vars, parameters...)
+            ::Val{:adjacent_left_affine_margins}, operation::Val{$(QuoteNode(aggregation))}, x;
+            pair_vars, parameters...)
         return _aggregate_adjacent_paired(operation, x; pair_vars, parameters...)
     end
 end
@@ -952,15 +959,15 @@ function _aggregate_paired(operation, ::Val{:sum}, x; pair_vars, parameters...)
 end
 
 function _aggregate_paired(::Val{:weights_at_value}, ::Val{:sum}, x;
-    pair_vars, filter_val, parameters...)
+        pair_vars, filter_val, parameters...)
     axes(x) == axes(pair_vars) || throw(DimensionMismatch("x and pair_vars must align"))
-    return sum(eachindex(x, pair_vars); init=zero(eltype(pair_vars))) do i
+    return sum(eachindex(x, pair_vars); init = zero(eltype(pair_vars))) do i
         @inbounds x[i] == filter_val ? pair_vars[i] : zero(pair_vars[i])
     end
 end
 
 function _aggregate_paired(
-    operation::Val{:aligned_not_equal}, ::Val{:sum}, x; pair_vars, parameters...)
+        operation::Val{:aligned_not_equal}, ::Val{:sum}, x; pair_vars, parameters...)
     axes(x) == axes(pair_vars) || throw(DimensionMismatch("x and pair_vars must align"))
     value = 0
     @inbounds for i in eachindex(x, pair_vars)
@@ -988,7 +995,7 @@ function _aggregate_paired(operation, ::Val{:count_zero}, x; pair_vars, paramete
 end
 
 function _aggregate_paired(operation, ::Val{:count_op_val}, x; pair_vars, val, op,
-    parameters...)
+        parameters...)
     axes(x) == axes(pair_vars) || throw(DimensionMismatch("x and pair_vars must align"))
     value = 0
     @inbounds for i in eachindex(x, pair_vars)
@@ -998,8 +1005,8 @@ function _aggregate_paired(operation, ::Val{:count_op_val}, x; pair_vars, val, o
 end
 
 function _aggregate_paired(
-    operation, aggregation::Union{Val{:minimum}, Val{:maximum}}, x;
-    pair_vars, parameters...)
+        operation, aggregation::Union{Val{:minimum}, Val{:maximum}}, x;
+        pair_vars, parameters...)
     axes(x) == axes(pair_vars) || throw(DimensionMismatch("x and pair_vars must align"))
     isempty(x) && return typemax(promote_type(eltype(x), eltype(pair_vars)))
     first = firstindex(x)
@@ -1015,12 +1022,12 @@ end
 Return the positive part of the smallest oriented affine margin across a task pair's dimensions. Disabled zero-extent pairs contribute zero; assumes validated task-major geometry.
 """
 @inline function _pairwise_disjunction_residual(
-    x,
-    pair_vars,
-    dimensions::Int,
-    first_task::Int,
-    second_task::Int,
-    zero_ignored::Bool,
+        x,
+        pair_vars,
+        dimensions::Int,
+        first_task::Int,
+        second_task::Int,
+        zero_ignored::Bool
 )
     _pair_is_disabled(
         pair_vars, dimensions, first_task, second_task, zero_ignored
@@ -1033,8 +1040,10 @@ Return the positive part of the smallest oriented affine margin across a task pa
         second_index = second_offset + dimension
         minimum_margin = min(
             minimum_margin,
-            Float64(_affine_margin(x[first_index], pair_vars[first_index], x[second_index])),
-            Float64(_affine_margin(x[second_index], pair_vars[second_index], x[first_index])),
+            Float64(_affine_margin(
+                x[first_index], pair_vars[first_index], x[second_index])),
+            Float64(_affine_margin(
+                x[second_index], pair_vars[second_index], x[first_index]))
         )
     end
     return max(0.0, minimum_margin)
@@ -1044,12 +1053,12 @@ end
 Validate flattened geometry, evaluate one nonnegative residual per unordered task pair, then sum/count/max them. Minimum-style fallback reflects the explicit representation's zero padding; fewer than two tasks use Inf for extrema and zero otherwise.
 """
 @inline function _aggregate_pairwise_disjunction(
-    aggregation,
-    x;
-    pair_vars,
-    dim = 1,
-    bool = true,
-    parameters...,
+        aggregation,
+        x;
+        pair_vars,
+        dim = 1,
+        bool = true,
+        parameters...
 )
     dimensions = Int(dim)
     zero_ignored = Bool(bool)
@@ -1082,28 +1091,28 @@ end
 Dispatch fused filter, paired, event-profile or language front ends. Uses caller scratch where supported, validates family-specific metadata, and otherwise delegates to scalar/collection aggregation without modifying the input values.
 """
 function _aggregate_specialized(
-    ::Val{:SimpleFilter}, ::Val{:filter_elem}, aggregation, x; id, parameters...)
+        ::Val{:SimpleFilter}, ::Val{:filter_elem}, aggregation, x; id, parameters...)
     value = x[id]
     return _aggregate_input(aggregation, (value,); parameters...)
 end
 function _aggregate_specialized(
-    ::Val{:SimpleFilter}, ::Val{:filter_id}, aggregation, x; id, parameters...)
+        ::Val{:SimpleFilter}, ::Val{:filter_id}, aggregation, x; id, parameters...)
     first = x[id]
     second = 0 < first <= length(x) ? -(@inbounds x[first]) : typemax(eltype(x))
     return _aggregate_input(aggregation, (first, second); parameters...)
 end
 function _aggregate_specialized(
-    ::Val{:SimpleFilter}, operation, aggregation, x; parameters...)
+        ::Val{:SimpleFilter}, operation, aggregation, x; parameters...)
     return _aggregate_filter(operation, aggregation, x; parameters...)
 end
 
 function _aggregate_specialized(
-    ::Val{:SimpleFilter},
-    filter_operation,
-    equal_counts::Union{Val{:count_equal_left}, Val{:count_equal_right}},
-    ::Val{:count_zero},
-    x;
-    parameters...,
+        ::Val{:SimpleFilter},
+        filter_operation,
+        equal_counts::Union{Val{:count_equal_left}, Val{:count_equal_right}},
+        ::Val{:count_zero},
+        x;
+        parameters...
 )
     distinct = 0
     @inbounds for i in eachindex(x)
@@ -1120,20 +1129,21 @@ function _aggregate_specialized(
     return distinct
 end
 function _aggregate_specialized(
-    ::Val{:PairedMap}, operation, aggregation, x; parameters...)
+        ::Val{:PairedMap}, operation, aggregation, x; parameters...)
     return _aggregate_paired(operation, aggregation, x; parameters...)
 end
 
 function _aggregate_specialized(
-    ::Val{:EventMap},
-    ::Val{:weighted_interval_profile},
-    ::Val{:maximum},
-    x;
-    pair_vars,
-    X = nothing,
-    parameters...,
+        ::Val{:EventMap},
+        ::Val{:weighted_interval_profile},
+        ::Val{:maximum},
+        x;
+        pair_vars,
+        X = nothing,
+        parameters...
 )
-    workspace = isnothing(X) ? EventProfileWorkspace(
+    workspace = isnothing(X) ?
+                EventProfileWorkspace(
         Vector{Tuple{Float64, Float64}}(undef, 2length(x))
     ) : X
     workspace isa EventProfileWorkspace || throw(ArgumentError(
@@ -1145,16 +1155,17 @@ end
 """
 Convert segment width and condition residual to linear area or squared-residual area. Returns Float64 arithmetic and does not mutate its inputs.
 """
-@inline _condition_area_term(::Val{:segment_condition_area}, width, residual) =
-    Float64(width) * residual
-@inline _condition_area_term(::Val{:segment_squared_condition_area}, width, residual) =
-    Float64(width) * residual * residual
+@inline _condition_area_term(::Val{:segment_condition_area}, width, residual) = Float64(width) *
+                                                                                residual
+@inline _condition_area_term(::Val{:segment_squared_condition_area}, width, residual) = Float64(width) *
+                                                                                        residual *
+                                                                                        residual
 
 """
 Overwrite and sort two events per interval, integrate positive load-minus-limit residuals linearly or quadratically, and add a unit-width zero-load baseline residual. Assumes validated interval shapes and event-buffer length.
 """
 function _weighted_interval_le_area_unchecked!(
-    events, ::Val{Power}, values, pair_vars, val) where {Power}
+        events, ::Val{Power}, values, pair_vars, val) where {Power}
     @inbounds for task in eachindex(values)
         event = 2task - 1
         height = pair_vars[2, task]
@@ -1205,12 +1216,12 @@ end
 Validate intervals, overwrite/sort events and integrate condition residuals over finite segments, adding a unit-width zero-load baseline term. Less-than-or-equal kernels specialize linear/quadratic arithmetic.
 """
 function _weighted_interval_condition_area!(events,
-    ::Val{:segment_condition_area}, values, pair_vars, ::typeof(<=), val)
+        ::Val{:segment_condition_area}, values, pair_vars, ::typeof(<=), val)
     return _weighted_interval_le_area!(events, Val(:linear), values, pair_vars, val)
 end
 
 function _weighted_interval_condition_area!(events,
-    ::Val{:segment_squared_condition_area}, values, pair_vars, ::typeof(<=), val)
+        ::Val{:segment_squared_condition_area}, values, pair_vars, ::typeof(<=), val)
     return _weighted_interval_le_area!(events, Val(:quadratic), values, pair_vars, val)
 end
 
@@ -1218,30 +1229,30 @@ end
 Use unchecked event construction for specialized less-than-or-equal area kernels; other operators delegate to the fully validated generic evaluator. Supplied scratch is overwritten and sorted.
 """
 function _weighted_interval_condition_area_unchecked!(events,
-    ::Val{:segment_condition_area}, values, pair_vars, ::typeof(<=), val)
+        ::Val{:segment_condition_area}, values, pair_vars, ::typeof(<=), val)
     return _weighted_interval_le_area_unchecked!(
         events, Val(:linear), values, pair_vars, val)
 end
 
 function _weighted_interval_condition_area_unchecked!(events,
-    ::Val{:segment_squared_condition_area}, values, pair_vars, ::typeof(<=), val)
+        ::Val{:segment_squared_condition_area}, values, pair_vars, ::typeof(<=), val)
     return _weighted_interval_le_area_unchecked!(
         events, Val(:quadratic), values, pair_vars, val)
 end
 
 function _weighted_interval_condition_area_unchecked!(
-    events, reduction, values, pair_vars, op, val)
+        events, reduction, values, pair_vars, op, val)
     return _weighted_interval_condition_area!(
         events, reduction, values, pair_vars, op, val)
 end
 
 function _weighted_interval_condition_area!(
-    events,
-    reduction,
-    values,
-    pair_vars,
-    op,
-    val,
+        events,
+        reduction,
+        values,
+        pair_vars,
+        op,
+        val
 )
     _check_weighted_interval_arguments(values, pair_vars)
     length(events) == 2length(values) || throw(DimensionMismatch(
@@ -1269,60 +1280,58 @@ function _weighted_interval_condition_area!(
         end
         if event <= lastindex(events)
             width = events[event][1] - time
-            residual =
-                operator isa Val{:generic} ?
-                _condition_residual(usage, val, operator, op) :
-                _condition_residual(usage, val, operator)
+            residual = operator isa Val{:generic} ?
+                       _condition_residual(usage, val, operator, op) :
+                       _condition_residual(usage, val, operator)
             area += _condition_area_term(reduction, width, residual)
         end
     end
-    outside_residual =
-        operator isa Val{:generic} ?
-        _condition_residual(0.0, val, operator, op) :
-        _condition_residual(0.0, val, operator)
+    outside_residual = operator isa Val{:generic} ?
+                       _condition_residual(0.0, val, operator, op) :
+                       _condition_residual(0.0, val, operator)
     area += _condition_area_term(reduction, 1.0, outside_residual)
     return area
 end
 
 function _aggregate_specialized(
-    ::Val{:EventMap},
-    ::Val{:weighted_interval_segments},
-    reduction::Union{Val{:segment_condition_area},
-        Val{:segment_squared_condition_area}},
-    ::Val{:sum},
-    x;
-    pair_vars,
-    op,
-    val,
-    X = nothing,
-    parameters...,
+        ::Val{:EventMap},
+        ::Val{:weighted_interval_segments},
+        reduction::Union{Val{:segment_condition_area},
+            Val{:segment_squared_condition_area}},
+        ::Val{:sum},
+        x;
+        pair_vars,
+        op,
+        val,
+        X = nothing,
+        parameters...
 )
-    workspace =
-        X isa EventProfileWorkspace ? X : EventProfileWorkspace(
-            Vector{Tuple{Float64, Float64}}(undef, 2length(x))
-        )
+    workspace = X isa EventProfileWorkspace ? X :
+                EventProfileWorkspace(
+        Vector{Tuple{Float64, Float64}}(undef, 2length(x))
+    )
     return _weighted_interval_condition_area!(
         workspace.events, reduction, x, pair_vars, op, val)
 end
 
 function _aggregate_specialized(
-    front,
-    operation,
-    ::Val{:id},
-    aggregation,
-    x;
-    parameters...,
+        front,
+        operation,
+        ::Val{:id},
+        aggregation,
+        x;
+        parameters...
 )
     return _aggregate_specialized(front, operation, aggregation, x; parameters...)
 end
 
 function _aggregate_specialized(
-    ::Val{:PairedMap},
-    ::Val{:aligned_difference},
-    ::Val{:absolute},
-    aggregation,
-    x;
-    parameters...,
+        ::Val{:PairedMap},
+        ::Val{:aligned_difference},
+        ::Val{:absolute},
+        aggregation,
+        x;
+        parameters...
 )
     # `sub` is retained as a legacy public operation. The compiler may fuse the two
     # selected atomic operations, but that fused alias is not exposed as a learned weight.
@@ -1330,27 +1339,27 @@ function _aggregate_specialized(
 end
 
 function _aggregate_specialized(
-    ::Val{:PairedMap},
-    ::Val{:pairwise_oriented_affine_margins},
-    ::Val{:grouped_min_positive},
-    aggregation,
-    x;
-    pair_vars,
-    dim = 1,
-    bool = true,
-    parameters...,
+        ::Val{:PairedMap},
+        ::Val{:pairwise_oriented_affine_margins},
+        ::Val{:grouped_min_positive},
+        aggregation,
+        x;
+        pair_vars,
+        dim = 1,
+        bool = true,
+        parameters...
 )
     return _aggregate_pairwise_disjunction(
         aggregation,
         x;
         pair_vars,
         dim,
-        bool,
+        bool
     )
 end
 function _aggregate_specialized(
-    ::Val{:Language}, operation, aggregation, x;
-    language, language_workspace = nothing, parameters...)
+        ::Val{:Language}, operation, aggregation, x;
+        language, language_workspace = nothing, parameters...)
     value = if operation isa Val{:accept}
         Float64(!ConstraintCommons.accept(language, x))
     elseif operation isa Val{:reject}
@@ -1364,10 +1373,13 @@ end
 """
 Evaluate a language's sequence distance through ConstraintCommons, allocating its normal workspace for `nothing` or reusing the supplied workspace.
 """
-_language_distance(language, x, ::Nothing) =
-    ConstraintCommons.language_distance(language, x)
-_language_distance(language, x, workspace) =
+function _language_distance(language, x, ::Nothing)
+    ConstraintCommons.language_distance(
+        language, x)
+end
+function _language_distance(language, x, workspace)
     ConstraintCommons.language_distance(language, x, workspace)
+end
 
 """
 Return the smallest absolute difference from a target value, short-circuiting on zero. Empty input returns `typemax(eltype(x))`; nonempty accumulation uses the promoted value type.
@@ -1386,12 +1398,12 @@ end
 Apply minimum absolute input-distance to each parameter value and combine the outputs through the declared ICN reduction, including optional count condition or weights.
 """
 @inline function _reduce_absolute_minimum_values(
-    x,
-    values,
-    reduction::Symbol;
-    op::Function = (==),
-    val::Integer = 0,
-    weights = nothing,
+        x,
+        values,
+        reduction::Symbol;
+        op::Function = (==),
+        val::Integer = 0,
+        weights = nothing
 )
     return reduce_icn_outputs(
         value -> _absolute_minimum(x, value),
@@ -1399,13 +1411,13 @@ Apply minimum absolute input-distance to each parameter value and combine the ou
         reduction;
         op,
         val,
-        weights,
+        weights
     )
 end
 
 "Evaluate common learned transformation-aggregation pairs without materializing a vector."
 function _aggregate_transform(
-    ::Val{:count_equal_left}, ::Val{:count_positive}, x; parameters...)
+        ::Val{:count_equal_left}, ::Val{:count_positive}, x; parameters...)
     violations = 0
     @inbounds for i in eachindex(x)
         duplicate = false
@@ -1421,7 +1433,7 @@ function _aggregate_transform(
 end
 
 function _aggregate_transform(
-    ::Val{:count_equal_left}, ::Val{:count_zero}, x; parameters...)
+        ::Val{:count_equal_left}, ::Val{:count_zero}, x; parameters...)
     distinct = 0
     @inbounds for i in eachindex(x)
         first_occurrence = true
@@ -1437,7 +1449,7 @@ function _aggregate_transform(
 end
 
 function _aggregate_transform(
-    ::Val{:count_equal_right}, ::Val{:count_zero}, x; parameters...)
+        ::Val{:count_equal_right}, ::Val{:count_zero}, x; parameters...)
     distinct = 0
     @inbounds for i in eachindex(x)
         last_occurrence = true
@@ -1453,7 +1465,7 @@ function _aggregate_transform(
 end
 
 function _aggregate_transform(
-    ::Val{:count_equal_right}, ::Val{:count_positive}, x; parameters...)
+        ::Val{:count_equal_right}, ::Val{:count_positive}, x; parameters...)
     violations = 0
     @inbounds for i in eachindex(x)
         duplicate = false
@@ -1469,7 +1481,7 @@ function _aggregate_transform(
 end
 
 function _aggregate_transform(
-    ::Val{:val_minus_var}, ::Val{:count_positive}, x; val, parameters...)
+        ::Val{:val_minus_var}, ::Val{:count_positive}, x; val, parameters...)
     violations = 0
     @inbounds for value in x
         violations += value < val
@@ -1478,7 +1490,7 @@ function _aggregate_transform(
 end
 
 function _aggregate_transform(
-    ::Val{:contiguous_vars_minus}, ::Val{:sum}, x; parameters...)
+        ::Val{:contiguous_vars_minus}, ::Val{:sum}, x; parameters...)
     total = zero(eltype(x))
     @inbounds for i in firstindex(x):(lastindex(x) - 1)
         total += max(0, x[i] - x[i + 1])
@@ -1490,8 +1502,9 @@ end
 Apply the selected scalar comparison/residual to an aggregate. Identity returns it unchanged; normalized Euclidean variants divide by supplied dom_size without checking positivity, and range comparisons require exactly two endpoints or return a maximum-value sentinel.
 """
 _compare(::Val{:id}, value; parameters...) = value
-_compare(::Val{:condition_residual}, value; op, val, parameters...) =
+function _compare(::Val{:condition_residual}, value; op, val, parameters...)
     _condition_residual(value, val, op)
+end
 _compare(::Val{:abs_val}, value; val, parameters...) = abs(value - val)
 _compare(::Val{:val_minus_var}, value; val, parameters...) = max(0, val - value)
 _compare(::Val{:var_minus_val}, value; val, parameters...) = max(0, value - val)
@@ -1562,18 +1575,18 @@ end
 
     fused = CN.composition(icn)
     @test CN.composition_workspace_requirements(fused, length(input)) ==
-        (; kind = :none, rows = 0, columns = 0, events = 0)
+          (; kind = :none, rows = 0, columns = 0, events = 0)
     @test isnothing(CN.composition_workspace(fused, length(input)))
     @test Base.invokelatest(fused, input; X = nothing, parameters...) == expected
 
     select!(icn, ((:id, :count_equal), (:product,), (:sum,), (:id,)))
     matrix_composition = CN.composition(icn)
     @test CN.composition_workspace_requirements(matrix_composition, length(input)) ==
-        (; kind = :matrix, rows = length(input), columns = 2, events = 0)
+          (; kind = :matrix, rows = length(input), columns = 2, events = 0)
     matrix = CN.composition_workspace(matrix_composition, length(input))
     @test size(matrix) == (length(input), 2)
     @test Base.invokelatest(matrix_composition, input; X = matrix, parameters...) ==
-        CN.evaluate(icn, CN.Solution(input); parameters...)
+          CN.evaluate(icn, CN.Solution(input); parameters...)
     @test_throws DimensionMismatch Base.invokelatest(
         matrix_composition, input; X = zeros(length(input), 1), parameters...)
     @test isnothing(CN.composition_workspace(fused, length(input)))
@@ -1631,7 +1644,7 @@ end
                     vals = (1, 3))
                 @test Base.invokelatest(
                     compiled, values; X = workspace, parameters...) ==
-                    CN.evaluate(icn, CN.Solution(values); parameters...)
+                      CN.evaluate(icn, CN.Solution(values); parameters...)
             end
         end
         for aggregation in available[3]
@@ -1642,7 +1655,7 @@ end
                     vals = (1, 3))
                 @test Base.invokelatest(
                     compiled, values; X = workspace, parameters...) ==
-                    CN.evaluate(icn, CN.Solution(values); parameters...)
+                      CN.evaluate(icn, CN.Solution(values); parameters...)
             end
         end
         for comparison in available[4]
@@ -1653,7 +1666,7 @@ end
                     vals = (1, 3))
                 @test Base.invokelatest(
                     compiled, values; X = workspace, parameters...) ==
-                    CN.evaluate(icn, CN.Solution(values); parameters...)
+                      CN.evaluate(icn, CN.Solution(values); parameters...)
             end
         end
     end

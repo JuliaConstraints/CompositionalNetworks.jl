@@ -26,7 +26,7 @@ function _tie_break_coefficients(icn::AbstractICN)
     coefficients = [index // denominator for index in 1:count]
     non_mutex_count = sum(
         icn.weightlen[index] for index in eachindex(icn.layers) if !icn.layers[index].mutex;
-        init=0,
+        init = 0
     )
     activation = 1 // (non_mutex_count + 1)
     offset = 1
@@ -40,7 +40,7 @@ function _tie_break_coefficients(icn::AbstractICN)
     return coefficients
 end
 
-_exact_training_metric(error) = error isa Union{Integer,Rational,AbstractFloat}
+_exact_training_metric(error) = error isa Union{Integer, Rational, AbstractFloat}
 
 """
 Exhaustively enumerate structurally valid ICNs without a solver master.
@@ -67,11 +67,11 @@ struct StructuralEnumerationOptimizer <: AbstractOptimizer
 end
 
 function StructuralEnumerationOptimizer(;
-    time_limit = Inf,
-    max_candidates = typemax(Int),
-    max_selected_per_nonmutex = typemax(Int),
-    enumerate_training_exact = false,
-    telemetry = Dict{Symbol, Any}(),
+        time_limit = Inf,
+        max_candidates = typemax(Int),
+        max_selected_per_nonmutex = typemax(Int),
+        enumerate_training_exact = false,
+        telemetry = Dict{Symbol, Any}()
 )
     limit = Float64(time_limit)
     (isinf(limit) || limit >= 0) || throw(ArgumentError(
@@ -86,7 +86,7 @@ function StructuralEnumerationOptimizer(;
         Int(max_candidates),
         Int(max_selected_per_nonmutex),
         Bool(enumerate_training_exact),
-        telemetry,
+        telemetry
     )
 end
 
@@ -101,7 +101,7 @@ The return value is `true` if enumeration ran to exhaustion. Check
 outlive the callback. The template is left untouched.
 """
 function visit_structural_weights(visit, icn::AbstractICN;
-    max_selected_per_nonmutex::Integer = typemax(Int))
+        max_selected_per_nonmutex::Integer = typemax(Int))
     max_selected_per_nonmutex > 0 || throw(ArgumentError(
         "max_selected_per_nonmutex must be positive"
     ))
@@ -113,7 +113,8 @@ function visit_structural_weights(visit, icn::AbstractICN;
         for position in next_position:(count - remaining + 1)
             bit = start + position - 1
             candidate[bit] = true
-            continued = choose_subset!(layer_index, start, count, remaining - 1, position + 1)
+            continued = choose_subset!(
+                layer_index, start, count, remaining - 1, position + 1)
             candidate[bit] = false
             continued || return false
         end
@@ -124,9 +125,10 @@ function visit_structural_weights(visit, icn::AbstractICN;
         layer_index > length(icn.layers) && return visit(candidate)::Bool
         count = icn.weightlen[layer_index]
         limit = icn.layers[layer_index].mutex ? min(1, count) :
-            min(count, max_selected_per_nonmutex)
+                min(count, max_selected_per_nonmutex)
         for selected in 1:limit
-            choose_subset!(layer_index, offsets[layer_index], count, selected, 1) || return false
+            choose_subset!(layer_index, offsets[layer_index], count, selected, 1) ||
+                return false
         end
         return true
     end
@@ -135,12 +137,12 @@ function visit_structural_weights(visit, icn::AbstractICN;
 end
 
 function optimize!(
-    icn::AbstractICN,
-    configurations::Configurations,
-    metric_function::Union{Function, Vector{Function}},
-    optimizer::StructuralEnumerationOptimizer;
-    candidate_observer = nothing,
-    parameters...,
+        icn::AbstractICN,
+        configurations::Configurations,
+        metric_function::Union{Function, Vector{Function}},
+        optimizer::StructuralEnumerationOptimizer;
+        candidate_observer = nothing,
+        parameters...
 )
     started_at = time()
     deadline = isfinite(optimizer.time_limit) ? started_at + optimizer.time_limit : Inf
@@ -176,7 +178,7 @@ function optimize!(
                 weights = copy(candidate),
                 structural_valid = false,
                 training_error = Inf,
-                objective = Inf,
+                objective = Inf
             ))
             return true
         end
@@ -186,7 +188,7 @@ function optimize!(
             solution_vector,
             metric_function;
             weights_validity = true,
-            parameters...,
+            parameters...
         )
         training_error = Float64(raw_error)
         isfinite(training_error) && raw_error >= 0 || throw(ArgumentError(
@@ -195,8 +197,10 @@ function optimize!(
         objective = training_error + weights_bias(candidate) + regularization(icn)
         exact_metric = _exact_training_metric(raw_error)
         scores_exact &= exact_metric
-        structural_cost = sum(coefficients[i] for i in eachindex(candidate) if candidate[i]; init=0)
-        exact_objective = Rational{BigInt}(exact_metric ? raw_error : training_error) + structural_cost
+        structural_cost = sum(
+            coefficients[i] for i in eachindex(candidate) if candidate[i]; init = 0)
+        exact_objective = Rational{BigInt}(exact_metric ? raw_error : training_error) +
+                          structural_cost
         if raw_error < minimum_training_error_seen
             minimum_training_error_seen = raw_error
         end
@@ -205,7 +209,7 @@ function optimize!(
             weights = copy(candidate),
             structural_valid = true,
             training_error,
-            objective,
+            objective
         ))
         if exact_objective < best_exact_objective
             best_weights = copy(candidate)
@@ -241,12 +245,14 @@ function optimize!(
     optimizer.telemetry[:enumerate_training_exact] = optimizer.enumerate_training_exact
     optimizer.telemetry[:best_training_error] = best_training_error
     optimizer.telemetry[:minimum_training_error_seen] = minimum_training_error_seen
-    optimizer.telemetry[:training_error_optimality_proven] =
-        termination_reason === :exhausted || iszero(minimum_training_error_seen)
+    optimizer.telemetry[:training_error_optimality_proven] = termination_reason ===
+                                                             :exhausted ||
+                                                             iszero(minimum_training_error_seen)
     optimizer.telemetry[:returned_training_error] = best_raw_training_error
-    optimizer.telemetry[:returned_training_error_optimality_proven] =
-        structural_valid && optimizer.telemetry[:training_error_optimality_proven] &&
-        best_raw_training_error == minimum_training_error_seen
+    optimizer.telemetry[:returned_training_error_optimality_proven] = structural_valid &&
+                                                                      optimizer.telemetry[:training_error_optimality_proven] &&
+                                                                      best_raw_training_error ==
+                                                                      minimum_training_error_seen
     optimizer.telemetry[:best_objective] = best_objective
     optimizer.telemetry[:exact] = scores_exact && termination_reason === :exhausted
     optimizer.telemetry[:termination_reason] = termination_reason
@@ -264,12 +270,12 @@ not summed. Empty collections, callback errors, and nonnumeric results propagate
 to the consuming optimizer; this helper does not validate nonnegativity.
 """
 function training_metric_error(
-    icn,
-    configurations,
-    solution_vector,
-    metric_function;
-    weights_validity::Bool,
-    parameters...,
+        icn,
+        configurations,
+        solution_vector,
+        metric_function;
+        weights_validity::Bool,
+        parameters...
 )
     if metric_function isa Function
         return metric_function(
@@ -277,7 +283,7 @@ function training_metric_error(
             configurations,
             solution_vector;
             weights_validity,
-            parameters...,
+            parameters...
         )
     end
     return minimum(metric_function) do metric
@@ -286,7 +292,7 @@ function training_metric_error(
             configurations,
             solution_vector;
             weights_validity,
-            parameters...,
+            parameters...
         )
     end
 end
@@ -335,19 +341,19 @@ end
     import Evolutionary
     import Test: @test
 
-    network=CN.ICN(
+    network = CN.ICN(
         parameters = [:dom_size, :numvars],
         layers = [CN.Transformation, CN.Arithmetic, CN.Aggregation, CN.Comparison],
-        connection = UInt32[1, 2, 3, 4],
+        connection = UInt32[1, 2, 3, 4]
     )
-    observed=NamedTuple[]
-    result=CN.explore_learn(
+    observed = NamedTuple[]
+    result = CN.explore_learn(
         [domain(1:2), domain(1:2)],
-        values->values[1]==values[2],
+        values -> values[1] == values[2],
         CN.GeneticOptimizer(2, 1, false, 4, nothing);
         icn = network,
         metric_function = CN.hamming,
-        candidate_observer = candidate->push!(observed, candidate),
+        candidate_observer = candidate -> push!(observed, candidate)
     )
     @test result isa Pair
     @test length(observed) >= 2
@@ -357,25 +363,25 @@ end
 
 @testitem "GeneticOptimizer" tags=[:extension] default_imports=false begin
     import CompositionalNetworks:
-        Transformation, Arithmetic, Aggregation, Comparison, ICN,
-        SimpleFilter
+                                  Transformation, Arithmetic, Aggregation, Comparison, ICN,
+                                  SimpleFilter
     import CompositionalNetworks: GeneticOptimizer, explore_learn, generate_configurations
     import CompositionalNetworks: check_weights_validity, hamming, solutions
     import ConstraintDomains: domain
     import Evolutionary
     import Test: @test
 
-    test_icn=ICN(;
+    test_icn = ICN(;
         parameters = [:dom_size, :numvars, :val],
         layers = [Transformation, Arithmetic, Aggregation, Comparison],
-        connection = [1, 2, 3, 4],
+        connection = [1, 2, 3, 4]
     )
 
     function allunique_val(x; val)
         for i in 1:(length(x) - 1)
             for j in (i + 1):length(x)
-                if x[i]==x[j]
-                    if x[i]!=val
+                if x[i] == x[j]
+                    if x[i] != val
                         return false
                     end
                 end
@@ -387,7 +393,7 @@ end
     function allunique_vals(x; vals)
         for i in 1:(length(x) - 1)
             for j in (i + 1):length(x)
-                if x[i]==x[j]
+                if x[i] == x[j]
                     if !(x[i] in vals)
                         return false
                     end
@@ -397,47 +403,47 @@ end
         return true
     end
 
-    domains=[domain([1, 2, 3, 4]) for _ in 1:4]
-    optimizer=GeneticOptimizer(1, 2, false, 8, nothing)
+    domains = [domain([1, 2, 3, 4]) for _ in 1:4]
+    optimizer = GeneticOptimizer(1, 2, false, 8, nothing)
     function reported_validity_is_exact(result, concept; parameters...)
-        network, reported=result
-        configurations=generate_configurations(concept, domains; parameters...)
-        solution_vector=[configuration.x for configuration in solutions(configurations)]
-        structural=check_weights_validity(network, network.weights)
-        exact=structural&&iszero(
+        network, reported = result
+        configurations = generate_configurations(concept, domains; parameters...)
+        solution_vector = [configuration.x for configuration in solutions(configurations)]
+        structural = check_weights_validity(network, network.weights)
+        exact = structural && iszero(
             hamming(
-                network,
-                configurations,
-                solution_vector;
-                weights_validity = structural,
-                network.constants...,
-                parameters...,
-            ),
+            network,
+            configurations,
+            solution_vector;
+            weights_validity = structural,
+            network.constants...,
+            parameters...
+        ),
         )
-        return reported==exact
+        return reported == exact
     end
 
-    learned_val=explore_learn(
+    learned_val = explore_learn(
         domains,
         allunique_val,
         optimizer,
         icn = test_icn,
-        val = 3,
+        val = 3
     )
     @test reported_validity_is_exact(learned_val, allunique_val; val = 3)
 
-    new_test_icn=ICN(;
+    new_test_icn = ICN(;
         parameters = [:dom_size, :numvars, :vals],
         layers = [SimpleFilter, Transformation, Arithmetic, Aggregation, Comparison],
-        connection = [1, 2, 3, 4, 5],
+        connection = [1, 2, 3, 4, 5]
     )
 
-    learned_vals=explore_learn(
+    learned_vals = explore_learn(
         domains,
         allunique_vals,
         optimizer,
         icn = new_test_icn,
-        vals = [3, 4],
+        vals = [3, 4]
     )
     @test reported_validity_is_exact(learned_vals, allunique_vals; vals = [3, 4])
 end
@@ -467,22 +473,22 @@ end
     import CompositionalNetworks: Transformation, Arithmetic, Aggregation, SimpleFilter
     import CompositionalNetworks: LocalSearchOptimizer, explore_learn, Comparison, ICN
     import CompositionalNetworks: generate_configurations, check_weights_validity, hamming,
-        solutions
+                                  solutions
     import ConstraintDomains: domain
     import LocalSearchSolvers
     import Test: @test
 
-    test_icn=ICN(;
+    test_icn = ICN(;
         parameters = [:dom_size, :numvars, :val],
         layers = [Transformation, Arithmetic, Aggregation, Comparison],
-        connection = [1, 2, 3, 4],
+        connection = [1, 2, 3, 4]
     )
 
     function allunique_val(x; val)
         for i in 1:(length(x) - 1)
             for j in (i + 1):length(x)
-                if x[i]==x[j]
-                    if x[i]!=val
+                if x[i] == x[j]
+                    if x[i] != val
                         return false
                     end
                 end
@@ -494,7 +500,7 @@ end
     function allunique_vals(x; vals)
         for i in 1:(length(x) - 1)
             for j in (i + 1):length(x)
-                if x[i]==x[j]
+                if x[i] == x[j]
                     if !(x[i] in vals)
                         return false
                     end
@@ -504,47 +510,47 @@ end
         return true
     end
 
-    domains=[domain([1, 2, 3, 4]) for _ in 1:4]
-    options=LocalSearchSolvers.Options(
+    domains = [domain([1, 2, 3, 4]) for _ in 1:4]
+    options = LocalSearchSolvers.Options(
         iteration = (false, 10),
         time_limit = Inf,
         print_level = :silent,
         log_to_file = false,
-        use_progress_meter = false,
+        use_progress_meter = false
     )
-    optimizer=LocalSearchOptimizer(options)
+    optimizer = LocalSearchOptimizer(options)
     function reported_validity_is_exact(result, concept; parameters...)
-        network, reported=result
-        configurations=generate_configurations(concept, domains; parameters...)
-        solution_vector=[configuration.x for configuration in solutions(configurations)]
-        structural=check_weights_validity(network, network.weights)
-        exact=structural&&iszero(
+        network, reported = result
+        configurations = generate_configurations(concept, domains; parameters...)
+        solution_vector = [configuration.x for configuration in solutions(configurations)]
+        structural = check_weights_validity(network, network.weights)
+        exact = structural && iszero(
             hamming(
-                network,
-                configurations,
-                solution_vector;
-                weights_validity = structural,
-                network.constants...,
-                parameters...,
-            ),
+            network,
+            configurations,
+            solution_vector;
+            weights_validity = structural,
+            network.constants...,
+            parameters...
+        ),
         )
-        return reported==exact
+        return reported == exact
     end
 
-    learned_val=explore_learn(
+    learned_val = explore_learn(
         domains, allunique_val, optimizer; icn = test_icn, val = 3)
     @test reported_validity_is_exact(learned_val, allunique_val; val = 3)
     @test optimizer.telemetry[:requested_iterations] == 10
     @test optimizer.telemetry[:exact_fixed_work]
     @test !optimizer.telemetry[:time_limit_reached]
 
-    new_test_icn=ICN(;
+    new_test_icn = ICN(;
         parameters = [:dom_size, :numvars, :vals],
         layers = [SimpleFilter, Transformation, Arithmetic, Aggregation, Comparison],
-        connection = [1, 2, 3, 4, 5],
+        connection = [1, 2, 3, 4, 5]
     )
 
-    learned_vals=explore_learn(
+    learned_vals = explore_learn(
         domains, allunique_vals, optimizer; icn = new_test_icn, vals = [3, 4])
     @test reported_validity_is_exact(learned_vals, allunique_vals; vals = [3, 4])
 end

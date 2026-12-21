@@ -54,12 +54,14 @@ end
     @inbounds for target in rhs
         target isa Real || return 1.0
         difference = lhs isa Integer && target isa Integer ?
-            Float64(abs(big(lhs) - big(target))) : abs(Float64(lhs) - Float64(target))
+                     Float64(abs(big(lhs) - big(target))) :
+                     abs(Float64(lhs) - Float64(target))
         distance = min(distance, difference)
     end
     return distance
 end
-@inline function _condition_residual(lhs::Integer, rhs::AbstractUnitRange{<:Integer}, ::Val{:in})
+@inline function _condition_residual(
+        lhs::Integer, rhs::AbstractUnitRange{<:Integer}, ::Val{:in})
     isempty(rhs) && return 1.0
     lower, upper = first(rhs), last(rhs)
     lhs < lower && return Float64(big(lower) - big(lhs))
@@ -99,7 +101,7 @@ Values gathered through indices stored in cyclic, equally-sized blocks.
 """
 function _cyclic_indirect_values(values, dim::Integer; index_base = 1)
     blocks, width = _block_layout(values, dim)
-    output = fill(convert(eltype(values), index_base-1), length(values))
+    output = fill(convert(eltype(values), index_base - 1), length(values))
     @inbounds for block in 0:(blocks - 1)
         source_offset = block * width
         target_offset = ((block + 1) % blocks) * width
@@ -120,6 +122,7 @@ function _block_local_indices(values, dim::Integer; index_base = 1)
     blocks, width = _block_layout(values, dim)
     output = Vector{Int}(undef, length(values))
     @inbounds for block in 0:(blocks - 1), local_index in 1:width
+
         origin = index_base isa Tuple ? first(index_base) : index_base
         output[block * width + local_index] = local_index + origin - 1
     end
@@ -211,10 +214,12 @@ const Transformation = LayerCore(
         positive_part = :((x) -> map(value -> max(zero(value), value), x)),
         index_indicator = :((x; id) -> map(==(id), eachindex(x))),
         cyclic_indirect_values = :(
-            (x; dim, index_base = 1) -> CompositionalNetworks._cyclic_indirect_values(x, Int(dim); index_base)
+            (x; dim, index_base = 1) -> CompositionalNetworks._cyclic_indirect_values(
+            x, Int(dim); index_base)
         ),
         block_local_indices = :(
-            (x; dim, index_base = 1) -> CompositionalNetworks._block_local_indices(x, Int(dim); index_base)
+            (x; dim, index_base = 1) -> CompositionalNetworks._block_local_indices(
+            x, Int(dim); index_base)
         ),
         predecessor_counts = :(
             (x; index_base = 1) -> CompositionalNetworks._predecessor_counts(x; index_base)
@@ -248,62 +253,62 @@ const Transformation = LayerCore(
         ),
         count_equal_val = :(
             (x; val) -> map(
-                i -> count(j -> j != i && x[j] == x[i] + val, eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] == x[i] + val, eachindex(x)),
+            eachindex(x)
+        )
         ),
         count_less_val = :(
             (x; val) -> map(
-                i -> count(j -> j != i && x[j] < x[i] + val, eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] < x[i] + val, eachindex(x)),
+            eachindex(x)
+        )
         ),
         count_great_val = :(
             (x; val) -> map(
-                i -> count(j -> j != i && x[j] > x[i] + val, eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] > x[i] + val, eachindex(x)),
+            eachindex(x)
+        )
         ),
         var_minus_val = :((x; val) -> map(i -> max(0, i - val), x)),
         val_minus_var = :((x; val) -> map(i -> max(0, val - i), x)),
         contiguous_vars_minus = :(
             (x) -> map(
-                i -> i == length(x) ? 0 : max(0, x[i] - x[i + 1]),
-                eachindex(x[1:end]),
-            )
+            i -> i == length(x) ? 0 : max(0, x[i] - x[i + 1]),
+            eachindex(x[1:end])
+        )
         ),
         contiguous_vars_minus_rev = :(
             (x) -> map(
-                i -> i == length(x) ? 0 : max(0, x[i + 1] - x[i]),
-                eachindex(x[1:end]),
-            )
+            i -> i == length(x) ? 0 : max(0, x[i + 1] - x[i]),
+            eachindex(x[1:end])
+        )
         ),
         count_equal = :(
             (x) -> map(
-                i -> count(j -> j != i && x[j] == x[i], eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] == x[i], eachindex(x)),
+            eachindex(x)
+        )
         ),
         count_less = :(
             (x) -> map(
-                i -> count(j -> j != i && x[j] < x[i], eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] < x[i], eachindex(x)),
+            eachindex(x)
+        )
         ),
         count_great = :(
             (x) -> map(
-                i -> count(j -> j != i && x[j] > x[i], eachindex(x)),
-                eachindex(x),
-            )
+            i -> count(j -> j != i && x[j] > x[i], eachindex(x)),
+            eachindex(x)
+        )
         ),
         count_bounding_val = :(
             (x; val) -> map(
-                i -> count(
-                    j -> j != i && x[i] <= x[j] <= x[i] + val,
-                    eachindex(x),
-                ),
-                eachindex(x),
-            )
+            i -> count(
+                j -> j != i && x[i] <= x[j] <= x[i] + val,
+                eachindex(x)
+            ),
+            eachindex(x)
+        )
         ),
         var_minus_vals = :((x; vals) -> map(i -> max(0, (i .- vals)...), x)),
         vals_minus_var = :((x; vals) -> map(i -> max(0, (vals .- i)...), x)),
@@ -314,8 +319,8 @@ const Transformation = LayerCore(
         # The existing scalar comparator, lifted pointwise. No constraint semantics.
         condition_residuals = :(
             (x; op, val) -> CompositionalNetworks._condition_residual.(x, Ref(val), Ref(op))
-        ),
-    ),
+        )
+    )
 )
 
 @testitem "Paper transformation counts exclude the current variable" begin
@@ -365,15 +370,15 @@ end
     using Test
 
     @test Transformation.fn[:index_indicator]([9, 8, 7]; id = 2) ==
-        [false, true, false]
+          [false, true, false]
     @test Transformation.fn[:cyclic_indirect_values]([2, 1, 4, 3]; dim = 1) ==
-        [1, 2, 3, 4]
+          [1, 2, 3, 4]
     @test Transformation.fn[:cyclic_indirect_values]([2, 1, 2, 1]; dim = 2) ==
-        [1, 2, 1, 2]
+          [1, 2, 1, 2]
     @test Transformation.fn[:cyclic_indirect_values]([0, 4, 2, 1]; dim = 2) ==
-        [0, 0, 4, 0]
+          [0, 0, 4, 0]
     @test Transformation.fn[:block_local_indices]([9, 8, 7, 6]; dim = 2) ==
-        [1, 2, 1, 2]
+          [1, 2, 1, 2]
     @test_throws DimensionMismatch Transformation.fn[:block_local_indices](
         [1, 2, 3]; dim = 2)
 end

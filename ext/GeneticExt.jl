@@ -1,8 +1,8 @@
 module GeneticExt
 
 import CompositionalNetworks:
-    CompositionalNetworks, AbstractICN, Configurations, manhattan,
-    hamming
+                              CompositionalNetworks, AbstractICN, Configurations, manhattan,
+                              hamming
 import CompositionalNetworks: GeneticOptimizer, apply!, weights_bias, regularization
 import CompositionalNetworks: evaluate, solutions
 import CompositionalNetworks: training_metric_valid
@@ -19,19 +19,19 @@ them during optimization. `memoize` and `sampler` are retained configuration fie
 but are not used by the current genetic implementation.
 """
 function CompositionalNetworks.GeneticOptimizer(;
-    global_iter = Threads.nthreads(),
-    # local_iter=64,
-    local_iter = 400,
-    memoize = false,
-    #pop_size=64,
-    pop_size = 100,
-    sampler = nothing,
-    time_limit = Inf,
-    telemetry = Dict{Symbol, Any}(),
+        global_iter = Threads.nthreads(),
+        # local_iter=64,
+        local_iter = 400,
+        memoize = false,
+        #pop_size=64,
+        pop_size = 100,
+        sampler = nothing,
+        time_limit = Inf,
+        telemetry = Dict{Symbol, Any}()
 )
     return GeneticOptimizer(
         global_iter, local_iter, memoize, pop_size, sampler,
-        Float64(time_limit), telemetry,
+        Float64(time_limit), telemetry
     )
 end
 
@@ -64,15 +64,15 @@ scores on each fitness evaluation; exceptions propagate. `samples`/`memoize` are
 currently unused. Mutation and crossover may produce structurally invalid weights.
 """
 function CompositionalNetworks.optimize!(
-    icn::T,
-    configurations::Configurations,
-    # dom_size,
-    metric_function::Union{Function, Vector{Function}},
-    optimizer_config::GeneticOptimizer;
-    samples = nothing,
-    memoize = false,
-    candidate_observer = nothing,
-    parameters...,
+        icn::T,
+        configurations::Configurations,
+        # dom_size,
+        metric_function::Union{Function, Vector{Function}},
+        optimizer_config::GeneticOptimizer;
+        samples = nothing,
+        memoize = false,
+        candidate_observer = nothing,
+        parameters...
 ) where {T <: AbstractICN}
 
     # @info icn.weights
@@ -91,7 +91,7 @@ function CompositionalNetworks.optimize!(
                 configurations,
                 solution_vector;
                 weights_validity = weights_validity,
-                parameters...,
+                parameters...
             )
         else
             minimum(
@@ -100,9 +100,9 @@ function CompositionalNetworks.optimize!(
                     configurations,
                     solution_vector;
                     weights_validity = weights_validity,
-                    parameters...,
+                    parameters...
                 ),
-                metric_function,
+                metric_function
             )
         end
 
@@ -114,7 +114,7 @@ function CompositionalNetworks.optimize!(
                 weights = BitVector(w),
                 structural_valid = weights_validity,
                 training_error = Float64(a),
-                objective = Float64(a + b + c),
+                objective = Float64(a + b + c)
             ))
         end
 
@@ -160,7 +160,7 @@ function CompositionalNetworks.optimize!(
         selection = tournament(4),
         crossover = SPX,
         mutation = flip,
-        mutationRate = 1.0,
+        mutationRate = 1.0
     )
 
     if !CompositionalNetworks.check_weights_validity(icn, icn.weights)
@@ -171,7 +171,7 @@ function CompositionalNetworks.optimize!(
     started_at = time()
     completed_global_iterations = 0
     time_limit_reached = false
-    for _ in 1:optimizer_config.global_iter
+    for _ in 1:(optimizer_config.global_iter)
         remaining = optimizer_config.time_limit - (time() - started_at)
         if remaining <= 0
             time_limit_reached = true
@@ -184,8 +184,8 @@ function CompositionalNetworks.optimize!(
             _icn_ga,
             Evolutionary.Options(;
                 iterations = optimizer_config.local_iter,
-                time_limit = isfinite(remaining) ? remaining : NaN,
-            ),
+                time_limit = isfinite(remaining) ? remaining : NaN
+            )
         )
         completed_global_iterations += 1
         time_limit_reached = isfinite(remaining) &&
@@ -203,10 +203,9 @@ function CompositionalNetworks.optimize!(
     optimizer_config.telemetry[:completed_global_iterations] = completed_global_iterations
     optimizer_config.telemetry[:time_limit] = optimizer_config.time_limit
     optimizer_config.telemetry[:time_limit_reached] = time_limit_reached
-    optimizer_config.telemetry[:exact_fixed_work] =
-        !time_limit_reached &&
-        completed_global_iterations ==
-        optimizer_config.global_iter
+    optimizer_config.telemetry[:exact_fixed_work] = !time_limit_reached &&
+                                                    completed_global_iterations ==
+                                                    optimizer_config.global_iter
     structural_validity = apply!(icn, best_weights)
     validity = training_metric_valid(
         icn,
@@ -214,7 +213,7 @@ function CompositionalNetworks.optimize!(
         solution_vector,
         metric_function;
         weights_validity = structural_validity,
-        parameters...,
+        parameters...
     )
     return icn => validity
 end

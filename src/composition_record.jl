@@ -42,7 +42,8 @@ function composition_record(compiled::Composition)
     length(indices) == length(network.weights) || throw(ArgumentError(
         "the ICN compact weight view is inconsistent"
     ))
-    _record_validate_layout(layers, full_weights, indices, weight_lengths, network.parameters)
+    _record_validate_layout(
+        layers, full_weights, indices, weight_lengths, network.parameters)
 
     selected = _record_selected_operations(layers, full_weights)
     selected == _selected_operation_names(network) || throw(ArgumentError(
@@ -66,21 +67,20 @@ function composition_record(compiled::Composition)
         "ICN connection indices must fit UInt32"
     ))
 
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "format" => _COMPOSITION_RECORD_FORMAT,
         "version" => _COMPOSITION_RECORD_VERSION,
         "parameters" => String[_record_symbol(parameter) for parameter in parameters],
-        "layers" => [
-            Dict{String,Any}(
-                "name" => string(layer.name),
-                "operations" => String[_record_symbol(operation) for operation in selected[index]],
-            ) for (index, layer) in enumerate(layers)
-        ],
+        "layers" => [Dict{String, Any}(
+             "name" => string(layer.name),
+             "operations" =>
+                 String[_record_symbol(operation) for operation in selected[index]]
+         ) for (index, layer) in enumerate(layers)],
         "weights" => full_weights,
         "weight_indices" => indices,
         "weight_lengths" => weight_lengths,
         "connection" => connection,
-        "constants" => _record_constant(network.constants),
+        "constants" => _record_constant(network.constants)
     )
 end
 
@@ -157,7 +157,7 @@ function restore_composition(record)
 
     network = ICN(
         Val(:composition_record), full_weights, parameters, layers, connection,
-        weight_lengths, constants, indices,
+        weight_lengths, constants, indices
     )
     check_weights_validity(network, network.weights) ||
         throw(ArgumentError("record contains invalid ICN weights"))
@@ -170,9 +170,9 @@ const _COMPOSITION_RECORD_FORMAT = "CompositionalNetworks.ICN"
 const _COMPOSITION_RECORD_VERSION = 1
 const _COMPOSITION_RECORD_FIELDS = (
     "format", "version", "parameters", "layers", "weights", "weight_indices",
-    "weight_lengths", "connection", "constants",
+    "weight_lengths", "connection", "constants"
 )
-const _COMPOSITION_RECORD_LAYERS = Dict{String,AbstractLayer}(
+const _COMPOSITION_RECORD_LAYERS = Dict{String, AbstractLayer}(
     "Transformation" => Transformation,
     "Arithmetic" => Arithmetic,
     "Aggregation" => Aggregation,
@@ -185,7 +185,7 @@ const _COMPOSITION_RECORD_LAYERS = Dict{String,AbstractLayer}(
     "ActiveEventMap" => ActiveEventMap,
     "SegmentMap" => SegmentMap,
     "Pointwise" => Pointwise,
-    "Language" => Language,
+    "Language" => Language
 )
 
 function _record_dict(value, context)
@@ -293,8 +293,8 @@ function _record_check_operation_parameters(layer, operation, parameters)
         layer.fn[operation];
         parameters = append!(
             copy(USUAL_CONSTRAINT_PARAMETERS),
-            [:numvars, :dom_size, :op_filter, :filter_val],
-        ),
+            [:numvars, :dom_size, :op_filter, :filter_val]
+        )
     )
     isempty(extracted) || all(name -> name in parameters, extracted[1]) ||
         throw(ArgumentError("operation $(layer.name).$operation lacks required parameters"))
@@ -314,8 +314,8 @@ function _record_same_layers(left, right)
     length(left) == length(right) || return false
     return all(
         left[index].name === right[index].name &&
-        left[index].operations == right[index].operations
-        for index in eachindex(left)
+            left[index].operations == right[index].operations
+    for index in eachindex(left)
     )
 end
 
@@ -344,60 +344,64 @@ function _record_type_from_tag(tag)
     throw(ArgumentError("unsupported composition constant type tag: $tag"))
 end
 
-_record_constant(value::Bool) = Dict{String,Any}("type" => "bool", "value" => value)
-_record_constant(value::Int64) = Dict{String,Any}("type" => "int64", "value" => value)
+_record_constant(value::Bool) = Dict{String, Any}("type" => "bool", "value" => value)
+_record_constant(value::Int64) = Dict{String, Any}("type" => "int64", "value" => value)
 function _record_constant(value::Float64)
-    isfinite(value) || throw(ArgumentError("non-finite composition constants are unsupported"))
-    return Dict{String,Any}("type" => "float64", "value" => value)
+    isfinite(value) ||
+        throw(ArgumentError("non-finite composition constants are unsupported"))
+    return Dict{String, Any}("type" => "float64", "value" => value)
 end
 function _record_constant(value::String)
     isvalid(value) || throw(ArgumentError("composition strings must be valid UTF-8"))
-    return Dict{String,Any}("type" => "string", "value" => value)
+    return Dict{String, Any}("type" => "string", "value" => value)
 end
-_record_constant(value::Symbol) = Dict{String,Any}(
-    "type" => "symbol", "value" => _record_symbol(value)
-)
-_record_constant(::Nothing) = Dict{String,Any}("type" => "nothing")
+function _record_constant(value::Symbol)
+    Dict{String, Any}(
+        "type" => "symbol", "value" => _record_symbol(value)
+    )
+end
+_record_constant(::Nothing) = Dict{String, Any}("type" => "nothing")
 
 function _record_constant(value::Vector)
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "type" => "vector",
         "element" => _record_type_tag(eltype(value)),
-        "items" => Any[_record_constant(item) for item in value],
+        "items" => Any[_record_constant(item) for item in value]
     )
 end
 
 function _record_constant(value::Tuple)
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "type" => "tuple", "items" => Any[_record_constant(item) for item in value]
     )
 end
 
 function _record_constant(value::NamedTuple)
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "type" => "namedtuple",
         "names" => String[_record_symbol(name) for name in keys(value)],
-        "items" => Any[_record_constant(item) for item in values(value)],
+        "items" => Any[_record_constant(item) for item in values(value)]
     )
 end
 
 function _record_constant(value::Dict)
-    entries = Any[
-        Dict{String,Any}("key" => _record_constant(key), "value" => _record_constant(item))
-        for (key, item) in value
-    ]
+    entries = Any[Dict{String, Any}("key" => _record_constant(key), "value" =>
+                      _record_constant(item))
+                  for (key, item) in value]
     sort!(entries; by = entry -> repr(entry["key"]))
-    return Dict{String,Any}(
+    return Dict{String, Any}(
         "type" => "dict",
         "key_type" => _record_type_tag(keytype(value)),
         "value_type" => _record_type_tag(valtype(value)),
-        "entries" => entries,
+        "entries" => entries
     )
 end
 
-_record_constant(value) = throw(ArgumentError(
-    "unsupported composition constant type: $(typeof(value))"
-))
+function _record_constant(value)
+    throw(ArgumentError(
+        "unsupported composition constant type: $(typeof(value))"
+    ))
+end
 
 function _restore_constant(value)
     data = _record_dict(value, "composition constant")
@@ -407,13 +411,15 @@ function _restore_constant(value)
         _record_exact_keys(data, ("type", "element", "items"), "vector constant")
         element = _record_type_from_tag(_record_string(data["element"], "vector element type"))
         items = data["items"]
-        items isa AbstractVector || throw(ArgumentError("vector constant items must be an array"))
+        items isa AbstractVector ||
+            throw(ArgumentError("vector constant items must be an array"))
         decoded = [_restore_constant(item) for item in items]
         return _record_typed_vector(decoded, element)
     elseif tag == "tuple"
         _record_exact_keys(data, ("type", "items"), "tuple constant")
         items = data["items"]
-        items isa AbstractVector || throw(ArgumentError("tuple constant items must be an array"))
+        items isa AbstractVector ||
+            throw(ArgumentError("tuple constant items must be an array"))
         return Tuple([_restore_constant(item) for item in items])
     elseif tag == "namedtuple"
         _record_exact_keys(data, ("type", "names", "items"), "named tuple constant")
@@ -421,8 +427,10 @@ function _restore_constant(value)
         length(unique(names)) == length(names) ||
             throw(ArgumentError("duplicate named tuple field"))
         items = data["items"]
-        items isa AbstractVector || throw(ArgumentError("named tuple items must be an array"))
-        length(names) == length(items) || throw(ArgumentError("named tuple names and items differ"))
+        items isa AbstractVector ||
+            throw(ArgumentError("named tuple items must be an array"))
+        length(names) == length(items) ||
+            throw(ArgumentError("named tuple names and items differ"))
         decoded = Tuple([_restore_constant(item) for item in items])
         return NamedTuple{Tuple([Symbol(name) for name in names])}(decoded)
     elseif tag == "dict"
@@ -430,8 +438,9 @@ function _restore_constant(value)
         key_type = _record_type_from_tag(_record_string(data["key_type"], "dict key type"))
         value_type = _record_type_from_tag(_record_string(data["value_type"], "dict value type"))
         entries = data["entries"]
-        entries isa AbstractVector || throw(ArgumentError("dict constant entries must be an array"))
-        result = Dict{key_type,value_type}()
+        entries isa AbstractVector ||
+            throw(ArgumentError("dict constant entries must be an array"))
+        result = Dict{key_type, value_type}()
         for item in entries
             entry = _record_exact_keys(item, ("key", "value"), "dict constant entry")
             key = _restore_constant(entry["key"])
@@ -479,6 +488,7 @@ end
 
 function _record_check_constant_type(value, ::Type{T}) where {T}
     T === Any && return nothing
-    typeof(value) === T || throw(ArgumentError("constant value does not match its declared type"))
+    typeof(value) === T ||
+        throw(ArgumentError("constant value does not match its declared type"))
     return nothing
 end

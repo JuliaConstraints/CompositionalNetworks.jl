@@ -13,11 +13,11 @@ The `(icn, weights)` overload validates a deep-copied candidate and returns a
 Composition wrapper instead of this raw pair.
 """
 function compose(
-    icn::AbstractICN;
-    name::Symbol = gensym(),
-    jlfun = true,
-    fname = "",
-    dbg = false,
+        icn::AbstractICN;
+        name::Symbol = gensym(),
+        jlfun = true,
+        fname = "",
+        dbg = false
 )
     return first(_compile_composition(icn; name, jlfun, fname, dbg))
 end
@@ -33,7 +33,8 @@ function _compile_composition(icn::AbstractICN; name, jlfun, fname, dbg)
     plan = _specialized_compilation_plan(icn)
     if !isnothing(plan)
         compiled = _compose_specialized(icn, plan; name, jlfun, fname, dbg)
-        kind = plan.front === :EventMap ? :events : plan.front === :Language ? :unknown : :none
+        kind = plan.front === :EventMap ? :events :
+               plan.front === :Language ? :unknown : :none
         return compiled, (; kind, columns = 0)
     end
 
@@ -56,13 +57,13 @@ function _compile_composition(icn::AbstractICN; name, jlfun, fname, dbg)
             temp = xtuple((_operation_body(layer.fnexprs[k], icn.parameters) for k in j)...)
             # Segment fields are numeric even when the input contains no segments.
             collector = layer.name === :SegmentMap ? :collect :
-                :(ifelse(isempty(x), r -> collect(typeof(x), r), collect))
+                        :(ifelse(isempty(x), r -> collect(typeof(x), r), collect))
             push!(fns, :($(layer.name) = x = $collector($temp)))
         end
         if dbg
             push!(
                 fns,
-                :(@info($(string(layer.name)), $(layer.name), typeof($(layer.name)))),
+                :(@info($(string(layer.name)), $(layer.name), typeof($(layer.name))))
             )
         end
         _start += length(layer.fn)
@@ -73,7 +74,8 @@ function _compile_composition(icn::AbstractICN; name, jlfun, fname, dbg)
             return write(fio, sprint_expr(f))
         end
     end
-    return (eval(codegen_ast(f)), jlfun ? f : codegen_ast(f)), (; kind = :unknown, columns = 0)
+    return (eval(codegen_ast(f)), jlfun ? f : codegen_ast(f)),
+    (; kind = :unknown, columns = 0)
 end
 
 function _operation_body(operation::JLFunction, parameters)
@@ -116,36 +118,36 @@ function _index_relation_kernel(icn::AbstractICN)
     selected = _selected_operation_names(icn)
     names = Tuple(layer.name for layer in icn.layers)
     if names == (:Transformation, :Arithmetic, :Pointwise, :Aggregation, :Comparison) &&
-        Set(selected[1]) == Set((:block_local_indices, :cyclic_indirect_values)) &&
-        selected[2] == [:difference] && selected[3] == [:absolute] &&
-        selected[4] == [:sum] && selected[5] == [:id]
+       Set(selected[1]) == Set((:block_local_indices, :cyclic_indirect_values)) &&
+       selected[2] == [:difference] && selected[3] == [:absolute] &&
+       selected[4] == [:sum] && selected[5] == [:id]
         return Val(:cyclic)
     elseif names == (:SimpleFilter, :Transformation, :Arithmetic, :Pointwise,
-            :Aggregation, :Comparison) && selected[1] == [:id] &&
-        Set(selected[2]) == Set((:id, :index_indicator)) &&
-        selected[3] == [:difference] && selected[4] == [:absolute] &&
-        selected[5] == [:sum] && selected[6] == [:id]
+               :Aggregation, :Comparison) && selected[1] == [:id] &&
+           Set(selected[2]) == Set((:id, :index_indicator)) &&
+           selected[3] == [:difference] && selected[4] == [:absolute] &&
+           selected[5] == [:sum] && selected[6] == [:id]
         return Val(:indicator)
     elseif names == (:Transformation, :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:predecessor_counts] && selected[2] == [:sum] &&
-        selected[3] == [:count_zero] && selected[4] == [:id]
+           selected[1] == [:predecessor_counts] && selected[2] == [:sum] &&
+           selected[3] == [:count_zero] && selected[4] == [:id]
         return Val(:functional_graph_predecessors)
     elseif names == (:Transformation, :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:orbit_exclusion_indicators] &&
-        selected[2] == [:sum] && selected[3] == [:sum] && selected[4] == [:id]
+           selected[1] == [:orbit_exclusion_indicators] &&
+           selected[2] == [:sum] && selected[3] == [:sum] && selected[4] == [:id]
         return Val(:functional_graph_orbit)
     elseif names == (:Transformation, :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:nonfixed_indicators] && selected[2] == [:sum] &&
-        selected[3] == [:sum] && selected[4] == [:condition_residual]
+           selected[1] == [:nonfixed_indicators] && selected[2] == [:sum] &&
+           selected[3] == [:sum] && selected[4] == [:condition_residual]
         return Val(:nonfixed_condition)
     elseif names == (:Transformation, :Arithmetic, :Pointwise, :Transformation,
-            :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:disjoint_pair_differences] &&
-        length(selected[2]) == 1 && only(selected[2]) in (:sum, :product) &&
-        selected[3] == [:absolute] && length(selected[4]) == 1 &&
-        only(selected[4]) in (:count_equal_left, :count_equal_right) &&
-        length(selected[5]) == 1 && only(selected[5]) in (:sum, :product) &&
-        selected[6] == [:count_positive] && selected[7] == [:id]
+               :Arithmetic, :Aggregation, :Comparison) &&
+           selected[1] == [:disjoint_pair_differences] &&
+           length(selected[2]) == 1 && only(selected[2]) in (:sum, :product) &&
+           selected[3] == [:absolute] && length(selected[4]) == 1 &&
+           only(selected[4]) in (:count_equal_left, :count_equal_right) &&
+           length(selected[5]) == 1 && only(selected[5]) in (:sum, :product) &&
+           selected[6] == [:count_positive] && selected[7] == [:id]
         return Val(:pair_distance_collisions)
     end
     return Val(:generic)
@@ -161,7 +163,7 @@ source output/debugging follows `compose`. Unknown tags raise an error. Callers
 must first establish the exact topology using `_index_relation_kernel`.
 """
 function _compose_index_relation(icn::AbstractICN, kernel;
-    name, jlfun, fname, dbg)
+        name, jlfun, fname, dbg)
     parameters = collect(icn.parameters)
     helper = if kernel isa Val{:cyclic}
         :(CompositionalNetworks._cyclic_index_l1)
@@ -215,7 +217,8 @@ function _supports_inplace_compilation(icn::AbstractICN)
     :index_base in icn.parameters && return false
     :condition_residuals in transformations && return false
     only(selected[3]) === :at && return false
-    any(op -> op in (:disjoint_pair_differences, :nonzero, :first_equal_position), transformations) &&
+    any(op -> op in (:disjoint_pair_differences, :nonzero, :first_equal_position),
+        transformations) &&
         return false
     only(selected[3]) in (:first_or_zero, :argmin, :argmax) && transformations != [:id] &&
         return false
@@ -253,21 +256,17 @@ function _compose_inplace(icn::AbstractICN; name, jlfun, fname, dbg)
     parameters = collect(icn.parameters)
     columns = length(transformations)
     identity_input = transformations == [:id]
-    fused_aggregation =
-        columns == 1 && CompositionalNetworks._supports_fused_aggregation(
-            Val(only(transformations)), Val(aggregation))
-    fused_pairwise_sum =
-        arithmetic === :sum && aggregation === :sum &&
-        all(CompositionalNetworks._is_pairwise_count, transformations)
+    fused_aggregation = columns == 1 && CompositionalNetworks._supports_fused_aggregation(
+        Val(only(transformations)), Val(aggregation))
+    fused_pairwise_sum = arithmetic === :sum && aggregation === :sum &&
+                         all(CompositionalNetworks._is_pairwise_count, transformations)
     fused_elementwise = all(CompositionalNetworks._is_elementwise, transformations)
-    fused_mixed_sum =
-        arithmetic === :sum && aggregation === :sum &&
-        all(
-            operation ->
-                CompositionalNetworks._is_pairwise_count(operation) ||
-                CompositionalNetworks._is_elementwise(operation),
-            transformations,
-        )
+    fused_mixed_sum = arithmetic === :sum && aggregation === :sum &&
+                      all(
+                          operation -> CompositionalNetworks._is_pairwise_count(operation) ||
+                                       CompositionalNetworks._is_elementwise(operation),
+                          transformations
+                      )
     workspace_free = identity_input || fused_aggregation || fused_pairwise_sum ||
                      fused_elementwise || fused_mixed_sum
     body = Expr[]
@@ -285,23 +284,24 @@ function _compose_inplace(icn::AbstractICN; name, jlfun, fname, dbg)
                 _keyword_call(
                     :(CompositionalNetworks._transform!),
                     Any[:(Val($(QuoteNode(operation)))), output, :x],
-                    parameters,
+                    parameters
                 ))
         end
     end
     # Sum and product are both the identity over a single selected transformation.
     # Keep its output in column one and avoid a redundant full pass over the input.
     if !workspace_free && columns > 1
-        push!(body, :(
-            CompositionalNetworks._combine_rows!(
-            Val($(QuoteNode(arithmetic))), X, rows, $columns)
-        ))
+        push!(body,
+            :(
+                CompositionalNetworks._combine_rows!(
+                Val($(QuoteNode(arithmetic))), X, rows, $columns)
+            ))
     end
     aggregate = if identity_input
         _keyword_call(
             :(CompositionalNetworks._aggregate_input),
             Any[:(Val($(QuoteNode(aggregation)))), :x],
-            parameters,
+            parameters
         )
     elseif fused_aggregation
         _keyword_call(
@@ -309,15 +309,15 @@ function _compose_inplace(icn::AbstractICN; name, jlfun, fname, dbg)
             Any[
                 :(Val($(QuoteNode(only(transformations))))),
                 :(Val($(QuoteNode(aggregation)))),
-                :x,
+                :x
             ],
-            parameters,
+            parameters
         )
     elseif fused_pairwise_sum
         _keyword_call(
             :(CompositionalNetworks._aggregate_pairwise_sum),
             Any[:(Val($(QuoteNode(Tuple(transformations))))), :x],
-            parameters,
+            parameters
         )
     elseif fused_elementwise
         _keyword_call(
@@ -326,31 +326,30 @@ function _compose_inplace(icn::AbstractICN; name, jlfun, fname, dbg)
                 :(Val($(QuoteNode(Tuple(transformations))))),
                 :(Val($(QuoteNode(arithmetic)))),
                 :(Val($(QuoteNode(aggregation)))),
-                :x,
+                :x
             ],
-            parameters,
+            parameters
         )
     elseif fused_mixed_sum
         _keyword_call(
             :(CompositionalNetworks._aggregate_mixed_sum),
             Any[:(Val($(QuoteNode(Tuple(transformations))))), :x],
-            parameters,
+            parameters
         )
     else
         _keyword_call(
             :(CompositionalNetworks._aggregate),
             Any[:(Val($(QuoteNode(aggregation)))), :X, :rows],
-            parameters,
+            parameters
         )
     end
     push!(body, :(value = $aggregate))
-    comparison_call =
-        comparison === :id ? :value :
-        _keyword_call(
-            :(CompositionalNetworks._compare),
-            Any[:(Val($(QuoteNode(comparison)))), :value],
-            parameters,
-        )
+    comparison_call = comparison === :id ? :value :
+                      _keyword_call(
+        :(CompositionalNetworks._compare),
+        Any[:(Val($(QuoteNode(comparison)))), :value],
+        parameters
+    )
     push!(body, :(return $comparison_call))
 
     f = JLFunction()
@@ -436,25 +435,24 @@ convert the count target to Int. Inputs/rows must be one-based when called;
 matrix and row-vector collections are supported. No training is performed.
 """
 function compose_parameter_rows(
-    row_icn::AbstractICN;
-    reduction::Symbol = :exists_min,
-    reduction_op::F = (==),
-    reduction_val::Integer = 0,
-    name::Symbol = gensym(:parameter_rows),
+        row_icn::AbstractICN;
+        reduction::Symbol = :exists_min,
+        reduction_op::F = (==),
+        reduction_val::Integer = 0,
+        name::Symbol = gensym(:parameter_rows)
 ) where {F}
     reduction in (:exists_min, :exists_product, :forall_sum, :forall_max, :count) ||
         throw(ArgumentError("unsupported parameter-row reduction: $reduction"))
     row = composition(row_icn; name = Symbol(name, :_row))
     selected = _selected_operation_names(row_icn)
-    kernel =
-        length(selected) == 5 &&
-        selected[1] == [:aligned_not_equal] &&
-        selected[2] == [:id] &&
-        length(selected[3]) == 1 &&
-        only(selected[3]) in (:sum, :product) &&
-        length(selected[4]) == 1 &&
-        only(selected[4]) in (:sum, :count_positive) &&
-        selected[5] == [:id] ? Val(:aligned_mismatch) : Val(:generic)
+    kernel = length(selected) == 5 &&
+             selected[1] == [:aligned_not_equal] &&
+             selected[2] == [:id] &&
+             length(selected[3]) == 1 &&
+             only(selected[3]) in (:sum, :product) &&
+             length(selected[4]) == 1 &&
+             only(selected[4]) in (:sum, :count_positive) &&
+             selected[5] == [:id] ? Val(:aligned_mismatch) : Val(:generic)
     return ParameterRowsComposition(
         row, kernel, reduction, reduction_op, Int(reduction_val)
     )
@@ -482,7 +480,8 @@ uses unchecked indexing; callers must already establish a valid one-based row.
 Read one matrix cell or nested row entry without bounds checks. Caller-validated
 one-based row/column positions are required; no copying or conversion occurs.
 """
-@inline _parameter_row_value(rows::AbstractMatrix, row::Int, column::Int) = @inbounds rows[row, column]
+@inline _parameter_row_value(rows::AbstractMatrix, row::Int, column::Int) = @inbounds rows[
+    row, column]
 @inline _parameter_row_value(rows, row::Int, column::Int) = @inbounds rows[row][column]
 
 """
@@ -512,9 +511,9 @@ empty reductions yield zero. Input/indexing validation belongs to the callable
 wrapper; equal entries may be symbolic rather than numeric.
 """
 @inline function _parameter_rows_aligned_mismatch(
-    compiled::ParameterRowsComposition,
-    values,
-    pair_vars,
+        compiled::ParameterRowsComposition,
+        values,
+        pair_vars
 )
     rows = _parameter_row_count(pair_vars)
     if compiled.reduction === :exists_min
@@ -563,18 +562,18 @@ wrapper; equal entries may be symbolic rather than numeric.
 end
 
 @inline function (compiled::ParameterRowsComposition{R, Val{:aligned_mismatch}})(
-    values;
-    pair_vars,
-    parameters...,
+        values;
+        pair_vars,
+        parameters...
 ) where {R}
     Base.require_one_based_indexing(values, pair_vars)
     return _parameter_rows_aligned_mismatch(compiled, values, pair_vars)
 end
 
 @inline function (compiled::ParameterRowsComposition{R, Val{:generic}})(
-    values;
-    pair_vars,
-    parameters...,
+        values;
+        pair_vars,
+        parameters...
 ) where {R}
     Base.require_one_based_indexing(values, pair_vars)
     rows = _parameter_row_count(pair_vars)
@@ -586,7 +585,7 @@ end
     return reduce_icn_outputs(
         row_value, 1:rows, compiled.reduction;
         op = compiled.reduction_op,
-        val = compiled.reduction_val,
+        val = compiled.reduction_val
     )
 end
 
@@ -597,7 +596,7 @@ function canonical_key(compiled::ParameterRowsComposition; simplified::Bool = tr
 end
 
 function code(compiled::ParameterRowsComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "ParameterRowsComposition currently supports interpretable :maths output"
     ))
@@ -631,7 +630,7 @@ end
         parameters = [:pair_vars],
         parameter_values = (; pair_vars = [1, 2, 3]),
         layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
     select!(row, (
         [:aligned_not_equal], [:id], [:sum], [:sum], [:id]
@@ -699,13 +698,13 @@ are unused. `bool=true` additionally counts values absent from column 1 and
 requires the domain branch. Unsupported selections raise `ArgumentError`.
 """
 function compose_matrix_rows(
-    row_icn::AbstractICN,
-    domain_icn::Union{Nothing, AbstractICN} = nothing;
-    name::Symbol = gensym(:matrix_rows),
+        row_icn::AbstractICN,
+        domain_icn::Union{Nothing, AbstractICN} = nothing;
+        name::Symbol = gensym(:matrix_rows)
 )
     _selected_operation_names(row_icn) == [
         [:filter_equal_filter_val], [:id], [:sum],
-        [:count_elements], [:condition_residual],
+        [:count_elements], [:condition_residual]
     ] || throw(ArgumentError(
         "matrix-row compilation requires an occurrence-count residual composition"
     ))
@@ -723,11 +722,11 @@ function compose_matrix_rows(
 end
 
 @inline function (compiled::MatrixRowsComposition)(
-    x;
-    vals::AbstractMatrix,
-    bool::Bool = false,
-    dom_size = length(x),
-    numvars::Integer = length(x),
+        x;
+        vals::AbstractMatrix,
+        bool::Bool = false,
+        dom_size = length(x),
+        numvars::Integer = length(x)
 )
     Base.require_one_based_indexing(x, vals)
     size(vals, 2) >= 1 || throw(ArgumentError(
@@ -751,7 +750,7 @@ Repeated matrix rows contribute repeatedly. The compiled/domain-size arguments
 are compatibility inputs and unused; callers supply validated one-based arrays.
 """
 @inline function _matrix_rows_default_occurrence(
-    compiled, x, vals, dom_size, numvars)
+        compiled, x, vals, dom_size, numvars)
     total = 0.0
     @inbounds for row in axes(vals, 1)
         total += abs(_matrix_occurrence_count(x, vals[row, 1]) - 1)
@@ -849,7 +848,7 @@ function canonical_key(compiled::MatrixRowsComposition; simplified::Bool = true)
 end
 
 function code(compiled::MatrixRowsComposition, language::Symbol = :maths;
-    name = "composition", simplified::Bool = true)
+        name = "composition", simplified::Bool = true)
     language === :maths || throw(ArgumentError(
         "MatrixRowsComposition currently supports interpretable :maths output"
     ))
@@ -887,17 +886,18 @@ end
             dom_size = 5, numvars = 4, filter_val = 1, op = in, val = 0:2
         ),
         layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
-    select!(row, (
-        [:filter_equal_filter_val], [:id], [:sum],
-        [:count_elements], [:condition_residual],
-    ))
+    select!(row,
+        (
+            [:filter_equal_filter_val], [:id], [:sum],
+            [:count_elements], [:condition_residual]
+        ))
     domain = CN.ICN(;
         parameters = [:vals],
         parameter_values = (; vals = [1, 2]),
         layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
     select!(domain, (
         [:filter_ne_vals], [:id], [:sum], [:count_elements], [:id]
@@ -933,11 +933,12 @@ end
         reshape([2, 5, 10], 3, 1),
         [2 1; 5 2; 10 0],
         [2 0 1; 5 1 3; 10 2 3],
-        [2 1 0 99; 5 3 1 -4; 10 3 2 42],
+        [2 1 0 99; 5 3 1 -4; 10 3 2 42]
     )
     for parameters in matrices, closed in (false, true)
+
         @test compiled(values; vals = parameters, bool = closed) ==
-            reference(values, parameters, closed)
+              reference(values, parameters, closed)
     end
     @test_throws ArgumentError CN.compose_matrix_rows(row)(
         values; vals = matrices[1], bool = true
@@ -986,8 +987,8 @@ function _value_kernel(icn::AbstractICN)
     selected = _selected_operation_names(icn)
     transformations = selected[1]
     if length(transformations) == 2 &&
-        Set(transformations) == Set((:var_minus_val, :val_minus_var)) &&
-        selected[2] == [:sum] && selected[3] == [:minimum] && selected[4] == [:id]
+       Set(transformations) == Set((:var_minus_val, :val_minus_var)) &&
+       selected[2] == [:sum] && selected[3] == [:minimum] && selected[4] == [:id]
         return Val(:absolute_minimum)
     end
     return Val(:generic)
@@ -1029,7 +1030,7 @@ end
         vals,
         reduction = :count,
         reduction_op = (>=),
-        reduction_val = 2,
+        reduction_val = 2
     ) == 1
     @test CN.icn_zero_set(compiled, input; vals, reduction = :exists_min)
     @test !CN.icn_zero_set(compiled, input; vals, reduction = :forall_sum)
@@ -1039,7 +1040,7 @@ end
         vals,
         reduction = :count,
         reduction_op = (>=),
-        reduction_val = 2,
+        reduction_val = 2
     )
 
     function allocations(compiled, input, vals)
@@ -1056,18 +1057,18 @@ end
         vals,
         reduction = :forall_sum,
         dom_size = 8,
-        numvars = 3,
+        numvars = 3
     ) == 30
 end
 
 @inline function (compiled::ValueComposition{F, Val{:generic}})(
-    x;
-    vals,
-    reduction::Symbol = :mean,
-    reduction_op::Function = (==),
-    reduction_val::Integer = 0,
-    reduction_weights = nothing,
-    parameters...,
+        x;
+        vals,
+        reduction::Symbol = :mean,
+        reduction_op::Function = (==),
+        reduction_val::Integer = 0,
+        reduction_weights = nothing,
+        parameters...
 ) where {F}
     return reduce_icn_outputs(
         value -> compiled.composition(x; val = value, parameters...),
@@ -1075,18 +1076,18 @@ end
         reduction;
         op = reduction_op,
         val = reduction_val,
-        weights = reduction_weights,
+        weights = reduction_weights
     )
 end
 
 @inline function (compiled::ValueComposition{F, Val{:absolute_minimum}})(
-    x;
-    vals,
-    reduction::Symbol = :mean,
-    reduction_op::Function = (==),
-    reduction_val::Integer = 0,
-    reduction_weights = nothing,
-    parameters...,
+        x;
+        vals,
+        reduction::Symbol = :mean,
+        reduction_op::Function = (==),
+        reduction_val::Integer = 0,
+        reduction_weights = nothing,
+        parameters...
 ) where {F}
     return _reduce_absolute_minimum_values(
         x,
@@ -1094,19 +1095,19 @@ end
         reduction;
         op = reduction_op,
         val = reduction_val,
-        weights = reduction_weights,
+        weights = reduction_weights
     )
 end
 
 @inline function icn_zero_set(
-    compiled::ValueComposition{F, Val{:generic}},
-    x;
-    vals,
-    reduction::Symbol = :mean,
-    reduction_op::Function = (==),
-    reduction_val::Integer = 0,
-    reduction_weights = nothing,
-    parameters...,
+        compiled::ValueComposition{F, Val{:generic}},
+        x;
+        vals,
+        reduction::Symbol = :mean,
+        reduction_op::Function = (==),
+        reduction_val::Integer = 0,
+        reduction_weights = nothing,
+        parameters...
 ) where {F}
     return icn_zero_set(
         value -> compiled.composition(x; val = value, parameters...),
@@ -1114,19 +1115,19 @@ end
         reduction;
         op = reduction_op,
         val = reduction_val,
-        weights = reduction_weights,
+        weights = reduction_weights
     )
 end
 
 @inline function icn_zero_set(
-    compiled::ValueComposition{F, Val{:absolute_minimum}},
-    x;
-    vals,
-    reduction::Symbol = :mean,
-    reduction_op::Function = (==),
-    reduction_val::Integer = 0,
-    reduction_weights = nothing,
-    parameters...,
+        compiled::ValueComposition{F, Val{:absolute_minimum}},
+        x;
+        vals,
+        reduction::Symbol = :mean,
+        reduction_op::Function = (==),
+        reduction_val::Integer = 0,
+        reduction_weights = nothing,
+        parameters...
 ) where {F}
     return icn_zero_set(
         value -> _absolute_minimum(x, value),
@@ -1134,7 +1135,7 @@ end
         reduction;
         op = reduction_op,
         val = reduction_val,
-        weights = reduction_weights,
+        weights = reduction_weights
     )
 end
 
@@ -1165,14 +1166,14 @@ end
             ([:filter_ne_vals], [:id], [:sum], [:sum], [:id]),
             [:vals],
             (; vals = (1, 3)),
-            6.0,
+            6.0
         ),
         paired = (
             [CN.PairedMap, CN.Transformation, CN.Arithmetic, CN.Aggregation, CN.Comparison],
             ([:sub], [:id], [:sum], [:sum], [:id]),
             [:pair_vars],
             (; pair_vars = [0, 2, 2, 2, 5]),
-            3.0,
+            3.0
         ),
         language = (
             [CN.Language, CN.Transformation, CN.Arithmetic, CN.Aggregation, CN.Comparison],
@@ -1180,14 +1181,14 @@ end
             [:language],
             (;
                 language = ConstraintCommons.Automaton(
-                    Dict((:zero, 0) => :zero, (:zero, 1) => :one,
-                        (:one, 0) => :zero, (:one, 1) => :one),
-                    :zero,
-                    :zero,
-                ),
+                Dict((:zero, 0) => :zero, (:zero, 1) => :one,
+                    (:one, 0) => :zero, (:one, 1) => :one),
+                :zero,
+                :zero
             ),
-            1.0,
-        ),
+            ),
+            1.0
+        )
     )
 
     @testset "$name" for (name, (
@@ -1207,9 +1208,9 @@ end
         values = [1, 2, 3]
         for (parameters, runtime, expected) in (
             (Symbol[], (;), 0.0),
-            ([:index_base], (; index_base=0), 3.0),
+            ([:index_base], (; index_base = 0), 3.0)
         )
-            network = CN.ICN(; layers, parameters, connection=UInt32.(eachindex(layers)))
+            network = CN.ICN(; layers, parameters, connection = UInt32.(eachindex(layers)))
             select!(network, operations)
             @test !CN._supports_specialized_compilation(network)
             compiled = first(CN.compose(network))
@@ -1240,17 +1241,17 @@ end
 
     layers = [
         CN.PairedMap, CN.PairMask, CN.GroupReduction, CN.Transformation,
-        CN.Arithmetic, CN.Aggregation, CN.Comparison,
+        CN.Arithmetic, CN.Aggregation, CN.Comparison
     ]
     network = CN.ICN(;
         parameters = [:dom_size, :numvars, :pair_vars, :dim, :bool],
         layers = layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
     select!(network,
         (
             [:pairwise_oriented_affine_margins], [:zero_extent_groups], [:minimum],
-            [:positive_part], [:sum], [:sum], [:id],
+            [:positive_part], [:sum], [:sum], [:id]
         ))
     compiled = first(CN.compose(network; name = :learned_pairwise_disjunction))
     origins = [0, 1, 4]
@@ -1264,16 +1265,17 @@ end
     # layer operation is allowed to decide the target constraint directly.
     @test all(
         name -> !occursin("overlap", lowercase(String(name))),
-        Iterators.flatten(keys(layer.fn) for layer in layers),
+        Iterators.flatten(keys(layer.fn) for layer in layers)
     )
     @test all(
         operation -> !occursin("overlap", lowercase(string(CN.codegen_ast(operation)))),
-        Iterators.flatten(layer.fnexprs for layer in layers),
+        Iterators.flatten(layer.fnexprs for layer in layers)
     )
 
     function reference_no_overlap(origins, lengths, dimensions, zero_ignored)
         tasks = length(origins) ÷ dimensions
         for first_task in 1:(tasks - 1), second_task in (first_task + 1):tasks
+
             first_offset = (first_task - 1) * dimensions
             second_offset = (second_task - 1) * dimensions
             if zero_ignored && any(1:dimensions) do dimension
@@ -1295,29 +1297,30 @@ end
 
     exact_zero_set = Ref(true)
     for dimensions in 1:4, tasks in 2:3
+
         coordinates = tasks * dimensions
         # Keep the exhaustive guard compact for the largest multidimensional case.
         domain = coordinates <= 8 ? (0:2) : (0:1)
         length_patterns = (
             ones(Int, coordinates),
             [1 + mod(index, 3) for index in 1:coordinates],
-            [isone(index) ? 0 : 2 for index in 1:coordinates],
+            [isone(index) ? 0 : 2 for index in 1:coordinates]
         )
         for tuple in Iterators.product(ntuple(_ -> domain, coordinates)...)
             candidate = collect(tuple)
             for task_lengths in length_patterns, zero_ignored in (false, true)
+
                 penalty = compiled(
                     candidate;
                     pair_vars = task_lengths,
                     dim = dimensions,
                     bool = zero_ignored,
                     numvars = tasks,
-                    dom_size = length(domain),
+                    dom_size = length(domain)
                 )
-                exact_zero_set[] &=
-                    iszero(penalty) == reference_no_overlap(
-                        candidate, task_lengths, dimensions, zero_ignored
-                    )
+                exact_zero_set[] &= iszero(penalty) == reference_no_overlap(
+                    candidate, task_lengths, dimensions, zero_ignored
+                )
                 exact_zero_set[] || break
             end
             exact_zero_set[] || break
@@ -1333,7 +1336,7 @@ end
             dim = 1,
             bool = true,
             numvars = 3,
-            dom_size = 5,
+            dom_size = 5
         )
         return @allocated compiled(
             origins;
@@ -1341,7 +1344,7 @@ end
             dim = 1,
             bool = true,
             numvars = 3,
-            dom_size = 5,
+            dom_size = 5
         )
     end
     @test allocations(compiled, origins, lengths) == 0
@@ -1371,20 +1374,21 @@ end
         parameters = [:pair_vars, :op],
         parameter_values = (; pair_vars = [2, 1, 3, 99], op = (<=)),
         layers,
-        connection = UInt32.(eachindex(layers)),
+        connection = UInt32.(eachindex(layers))
     )
-    select!(network, (
-        [:adjacent_left_affine_margins], [:id], [:sum], [:count_positive], [:id]
-    ))
+    select!(
+        network, (
+            [:adjacent_left_affine_margins], [:id], [:sum], [:count_positive], [:id]
+        ))
     compiled = first(CN.compose(network; name = :generic_adjacent_affine_test))
     values = [1, 4, 5, 9]
     pair_vars = [2, 1, 3, 99]
     penalty = compiled(values; pair_vars, op = (<=))
     expected = all(values[i] + pair_vars[i] <= values[i + 1]
-                   for i in 1:(length(values) - 1))
+    for i in 1:(length(values) - 1))
     @test iszero(penalty) == expected
     @test CN.code(network, :maths) ==
-        "composition(x) = count_positive(adjacent_left_affine_margins(x))"
+          "composition(x) = count_positive(adjacent_left_affine_margins(x))"
     @test compiled([typemax(Int), -1]; pair_vars = [1, 0], op = (<=)) == 1.0
     @test compiled([typemin(Int), 1]; pair_vars = [-1, 0], op = (<=)) == 0.0
 
@@ -1420,7 +1424,7 @@ end
     plain = select!(
         CN.ICN(
             parameters = [:op, :val],
-            parameter_values = (; op = (==), val = 3),
+            parameter_values = (; op = (==), val = 3)
         ),
         ([:count_equal_right], [:sum], [:count_zero], [:condition_residual]))
     plain_compiled = first(CN.compose(plain; name = :distinct_plain_test))
@@ -1432,7 +1436,7 @@ end
             parameters = [:vals, :op, :val],
             parameter_values = (; vals = [0], op = (==), val = 2),
             layers,
-            connection = UInt32.(eachindex(layers)),
+            connection = UInt32.(eachindex(layers))
         ),
         ([:filter_ne_vals], [:count_equal_right], [:sum],
             [:count_zero], [:condition_residual]))
@@ -1472,12 +1476,12 @@ function _specialized_compilation_plan(icn::AbstractICN)
     names = Tuple(layer.name for layer in icn.layers)
     selected = _selected_operation_names(icn)
     if names == (:PairedMap, :PairMask, :GroupReduction, :Transformation,
-            :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:pairwise_oriented_affine_margins] &&
-        selected[2] == [:zero_extent_groups] && selected[3] == [:minimum] &&
-        selected[5] == [:sum] &&
-        length(selected[4]) == 1 && length(selected[6]) == 1 &&
-        selected[7] == [:id]
+           :Arithmetic, :Aggregation, :Comparison) &&
+       selected[1] == [:pairwise_oriented_affine_margins] &&
+       selected[2] == [:zero_extent_groups] && selected[3] == [:minimum] &&
+       selected[5] == [:sum] &&
+       length(selected[4]) == 1 && length(selected[6]) == 1 &&
+       selected[7] == [:id]
         transformation = only(selected[4])
         aggregation = only(selected[6])
         (transformation === :positive_part ||
@@ -1487,37 +1491,37 @@ function _specialized_compilation_plan(icn::AbstractICN)
             operation = :pairwise_oriented_affine_margins,
             transformation = :grouped_min_positive,
             aggregation,
-            comparison = :id,
+            comparison = :id
         )
     elseif names == (:EventMap, :SegmentMap, :Arithmetic, :Aggregation, :Comparison) &&
-        selected[1] == [:weighted_interval_segments]
+           selected[1] == [:weighted_interval_segments]
         if selected[2] == [:loads] && selected[3] == [:sum] &&
-            selected[4] == [:maximum] && length(selected[5]) == 1
+           selected[4] == [:maximum] && length(selected[5]) == 1
             return (
                 front = :EventMap,
                 operation = :weighted_interval_profile,
                 transformation = :id,
                 aggregation = :maximum,
-                comparison = only(selected[5]),
+                comparison = only(selected[5])
             )
         elseif Set(selected[2]) == Set((:widths, :condition_residuals)) &&
-            selected[3] == [:product] && selected[4] == [:sum] &&
-            selected[5] == [:id]
+               selected[3] == [:product] && selected[4] == [:sum] &&
+               selected[5] == [:id]
             return (
                 front = :EventMap,
                 operation = :weighted_interval_segments,
                 transformation = :segment_condition_area,
                 aggregation = :sum,
-                comparison = :id,
+                comparison = :id
             )
         end
         return nothing
     elseif names != (:SimpleFilter, :Transformation, :Arithmetic, :Aggregation,
-            :Comparison) &&
-        names != (:PairedMap, :Transformation, :Arithmetic, :Aggregation,
-            :Comparison) &&
-        names != (:Language, :Transformation, :Arithmetic, :Aggregation,
-            :Comparison)
+               :Comparison) &&
+           names != (:PairedMap, :Transformation, :Arithmetic, :Aggregation,
+               :Comparison) &&
+           names != (:Language, :Transformation, :Arithmetic, :Aggregation,
+               :Comparison)
         return nothing
     end
     front_name = first(names)
@@ -1528,16 +1532,14 @@ function _specialized_compilation_plan(icn::AbstractICN)
         operation === :weights_at_value &&
             (selected[3] != [:sum] || selected[4] != [:sum]) && return nothing
     end
-    filtered_distinct =
-        front_name === :SimpleFilter &&
-        length(selected[2]) == 1 &&
-        only(selected[2]) in (:count_equal_left, :count_equal_right) &&
-        selected[3] == [:sum] && selected[4] == [:count_zero]
-    valid_transformation =
-        selected[2] == [:id] || filtered_distinct ||
-        (front_name === :PairedMap &&
-         selected[1] == [:aligned_difference] &&
-         selected[2] == [:absolute])
+    filtered_distinct = front_name === :SimpleFilter &&
+                        length(selected[2]) == 1 &&
+                        only(selected[2]) in (:count_equal_left, :count_equal_right) &&
+                        selected[3] == [:sum] && selected[4] == [:count_zero]
+    valid_transformation = selected[2] == [:id] || filtered_distinct ||
+                           (front_name === :PairedMap &&
+                            selected[1] == [:aligned_difference] &&
+                            selected[2] == [:absolute])
     valid_transformation || return nothing
     length(selected[3]) == length(selected[4]) == length(selected[5]) == 1 ||
         return nothing
@@ -1547,7 +1549,7 @@ function _specialized_compilation_plan(icn::AbstractICN)
         operation = only(selected[1]),
         transformation = only(selected[2]),
         aggregation = only(selected[4]),
-        comparison = only(selected[5]),
+        comparison = only(selected[5])
     )
 end
 
@@ -1591,17 +1593,16 @@ function _compose_specialized(icn::AbstractICN, plan; name, jlfun, fname, dbg)
             :(Val($(QuoteNode(front_operation)))),
             :(Val($(QuoteNode(transformation)))),
             :(Val($(QuoteNode(aggregation)))),
-            :x,
+            :x
         ],
-        aggregate_parameters,
+        aggregate_parameters
     )
-    comparison_call =
-        comparison === :id ? :value :
-        _keyword_call(
-            :(CompositionalNetworks._compare),
-            Any[:(Val($(QuoteNode(comparison)))), :value],
-            parameters,
-        )
+    comparison_call = comparison === :id ? :value :
+                      _keyword_call(
+        :(CompositionalNetworks._compare),
+        Any[:(Val($(QuoteNode(comparison)))), :value],
+        parameters
+    )
     f = JLFunction()
     f.name = name
     f.args = [:x]
@@ -1625,9 +1626,10 @@ end
 
     layers = [CN.PairedMap, CN.Transformation, CN.Arithmetic, CN.Aggregation, CN.Comparison]
     operations = (:weights_at_value, :id, :sum, :sum, :condition_residual)
-    parameters = (; pair_vars=[3, 1, 1], filter_val=0, op=(<=), val=1)
-    network = CN.ICN(; parameters=collect(keys(parameters)), parameter_values=parameters,
-        layers, connection=UInt32.(eachindex(layers)))
+    parameters = (; pair_vars = [3, 1, 1], filter_val = 0, op = (<=), val = 1)
+    network = CN.ICN(;
+        parameters = collect(keys(parameters)), parameter_values = parameters,
+        layers, connection = UInt32.(eachindex(layers)))
     weights = falses(length(parent(network.weights)))
     let offset = 0
         for (layer, operation) in zip(network.layers, operations)
@@ -1641,13 +1643,13 @@ end
     values = [0, 1, 1]
     workspace = CN.composition_workspace(network, length(values))
     fill!(workspace, -1.0)
-    evaluate(row, filter_val; pair_vars=parameters.pair_vars) =
-        Base.invokelatest(compiled, row; X=workspace, pair_vars, filter_val, op=(<=), val=1)
+    evaluate(row, filter_val; pair_vars = parameters.pair_vars) = Base.invokelatest(
+        compiled, row; X = workspace, pair_vars, filter_val, op = (<=), val = 1)
     @test evaluate(values, 0) == 2
     @test evaluate(view(values, 1:3), 1) == 1
     @test evaluate(values, 2) == 0
-    @test evaluate(Int[], 0; pair_vars=Int[]) == 0
-    @test_throws DimensionMismatch evaluate(values, 0; pair_vars=[3, 1])
+    @test evaluate(Int[], 0; pair_vars = Int[]) == 0
+    @test_throws DimensionMismatch evaluate(values, 0; pair_vars = [3, 1])
     @test all(==(-1.0), workspace)
 end
 
@@ -1674,77 +1676,80 @@ end
     left_equal(x, i) = count(j -> x[j] == x[i], firstindex(x):(i - 1))
     right_equal(x, i) = count(j -> x[j] == x[i], (i + 1):lastindex(x))
     less_right(x, i) = count(j -> x[j] < x[i], (i + 1):lastindex(x))
-    less_than_shift(x, i, parameter) = count(j -> j != i && x[j] < x[i] + parameter, eachindex(x))
-    greater_than_shift(x, i, parameter) = count(j -> j != i && x[j] > x[i] + parameter, eachindex(x))
-    bounded_shift(x, i, parameter) = count(j -> j != i && x[i] <= x[j] <= x[i] + parameter, eachindex(x))
+    less_than_shift(x, i, parameter) = count(
+        j -> j != i && x[j] < x[i] + parameter, eachindex(x))
+    greater_than_shift(x, i, parameter) = count(
+        j -> j != i && x[j] > x[i] + parameter, eachindex(x))
+    bounded_shift(x, i, parameter) = count(
+        j -> j != i && x[i] <= x[j] <= x[i] + parameter, eachindex(x))
     forward_gap(x, i) = i == lastindex(x) ? 0 : max(0, x[i] - x[i + 1])
     reverse_gap(x, i) = i == lastindex(x) ? 0 : max(0, x[i + 1] - x[i])
 
     published = (
         complete_all_different = (
             ([:count_equal_left], [:sum], [:count_positive], [:id]),
-            (x, p, n) -> count(i -> left_equal(x, i) > 0, eachindex(x)),
+            (x, p, n) -> count(i -> left_equal(x, i) > 0, eachindex(x))
         ),
         complete_linear_sum = (
             ([:id], [:sum], [:sum], [:abs_val]),
-            (x, p, n) -> abs(sum(x) - p),
+            (x, p, n) -> abs(sum(x) - p)
         ),
         complete_linear_less_than = (
             ([:id], [:sum], [:sum], [:var_minus_val]),
-            (x, p, n) -> max(0, sum(x) - p),
+            (x, p, n) -> max(0, sum(x) - p)
         ),
         complete_linear_greater_than = (
             ([:id], [:sum], [:sum], [:val_minus_var]),
-            (x, p, n) -> max(0, p - sum(x)),
+            (x, p, n) -> max(0, p - sum(x))
         ),
         complete_minimum = (
             ([:val_minus_var], [:sum], [:count_positive], [:id]),
-            (x, p, n) -> count(value -> max(0, p - value) > 0, x),
+            (x, p, n) -> count(value -> max(0, p - value) > 0, x)
         ),
         complete_no_overlap_1d = (
             ([:count_equal_left, :count_less_val], [:sum], [:sum],
                 [:max_var_minus_numvars]),
             (x, p, n) -> max(0,
-                sum(left_equal(x, i) + less_than_shift(x, i, p) for i in eachindex(x)) - n),
+                sum(left_equal(x, i) + less_than_shift(x, i, p) for i in eachindex(x)) - n)
         ),
         complete_ordered = (
             ([:contiguous_vars_minus], [:sum], [:sum], [:id]),
-            (x, p, n) -> sum(forward_gap(x, i) for i in eachindex(x)),
+            (x, p, n) -> sum(forward_gap(x, i) for i in eachindex(x))
         ),
         incomplete_all_different = (
             ([:count_equal_left, :count_equal_right], [:sum], [:count_positive], [:id]),
             (x, p, n) -> count(
-                i -> left_equal(x, i) + right_equal(x, i) > 0, eachindex(x)),
+                i -> left_equal(x, i) + right_equal(x, i) > 0, eachindex(x))
         ),
         incomplete_linear_sum = (
             ([:id], [:sum], [:sum], [:abs_val]),
-            (x, p, n) -> abs(sum(x) - p),
+            (x, p, n) -> abs(sum(x) - p)
         ),
         incomplete_linear_less_than = (
             ([:id], [:sum], [:sum], [:var_minus_val]),
-            (x, p, n) -> max(0, sum(x) - p),
+            (x, p, n) -> max(0, sum(x) - p)
         ),
         incomplete_linear_greater_than = (
             ([:id, :contiguous_vars_minus_rev], [:product], [:sum], [:val_minus_var]),
             (x, p, n) -> max(0,
-                p - sum(x[i] * reverse_gap(x, i) for i in eachindex(x))),
+                p - sum(x[i] * reverse_gap(x, i) for i in eachindex(x)))
         ),
         incomplete_minimum = (
             ([:count_great_val, :val_minus_var], [:sum], [:sum], [:var_minus_val]),
             (x, p, n) -> max(0,
                 sum(greater_than_shift(x, i, p) + max(0, p - x[i]) for i in eachindex(x)) -
-                p),
+                p)
         ),
         incomplete_no_overlap_1d = (
             ([:count_bounding_val, :count_less_val], [:sum], [:sum], [:var_minus_val]),
             (x, p, n) -> max(0,
                 sum(bounded_shift(x, i, p) + less_than_shift(x, i, p)
-                    for i in eachindex(x)) - p),
+                for i in eachindex(x)) - p)
         ),
         incomplete_ordered = (
             ([:count_less_right], [:sum], [:sum], [:id]),
-            (x, p, n) -> sum(less_right(x, i) for i in eachindex(x)),
-        ),
+            (x, p, n) -> sum(less_right(x, i) for i in eachindex(x))
+        )
     )
 
     network = CN.ICN(parameters = [:dom_size, :numvars, :val])

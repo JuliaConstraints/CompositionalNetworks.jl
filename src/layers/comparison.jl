@@ -34,21 +34,19 @@ const Comparison = LayerCore(
         max_var_minus_numvars = :((x; numvars) -> maximum((x - numvars, 0))),
         vals_minus_var_gele = :(
             (x;
-                vals) ->
-                length(vals) != 2 ? typemax(eltype(x)) :
-                (
-                    vals[1] <= x <= vals[2] ? 0 :
-                    minimum((abs(x - vals[1]), abs(x - vals[2])))
-                )
+            vals) -> length(vals) != 2 ? typemax(eltype(x)) :
+                     (
+            vals[1] <= x <= vals[2] ? 0 :
+            minimum((abs(x - vals[1]), abs(x - vals[2])))
+        )
         ),
         vals_minus_var_gl = :(
             (x;
-                vals) ->
-                length(vals) != 2 ? typemax(eltype(x)) :
-                (vals[1] < x < vals[2] ? 0 :
-                 minimum((abs(x - vals[1]), abs(x - vals[2]))))
-        ),        #        var_minus_val=:((x; vals) -> maximum((0, (x .- vals)...))),        #        euclidean_val=:((x; vals, dom_size) -> x in vals ? 0 : (1 + (abs((length(vals) * x) - sum(vals)) / dom_size))),
-    ),
+            vals) -> length(vals) != 2 ? typemax(eltype(x)) :
+                     (vals[1] < x < vals[2] ? 0 :
+                      minimum((abs(x - vals[1]), abs(x - vals[2]))))
+        )        #        var_minus_val=:((x; vals) -> maximum((0, (x .- vals)...))),        #        euclidean_val=:((x; vals, dom_size) -> x in vals ? 0 : (1 + (abs((length(vals) * x) - sum(vals)) / dom_size))),
+    )
 )
 
 # TODO: Add more operations in comparison

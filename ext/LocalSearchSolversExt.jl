@@ -32,9 +32,9 @@ strategy builder and mutable telemetry dictionary. The builder is called with th
 generated Boolean model during optimization and must return a MetaStrategy.
 """
 function CompositionalNetworks.LocalSearchOptimizer(;
-    options::LocalSearchSolvers.Options = LocalSearchSolvers.Options(),
-    strategy_builder = nothing,
-    telemetry = Dict{Symbol, Any}(),
+        options::LocalSearchSolvers.Options = LocalSearchSolvers.Options(),
+        strategy_builder = nothing,
+        telemetry = Dict{Symbol, Any}()
 )
     return LocalSearchOptimizer(options, strategy_builder, telemetry)
 end
@@ -78,12 +78,12 @@ Replace telemetry with per-trajectory/aggregate work and termination information
 The random fallback has no fixed retry bound; backend/callback errors propagate.
 """
 function CompositionalNetworks.optimize!(
-    icn::T,
-    configurations::Configurations,
-    metric_function::Union{Function, Vector{Function}},
-    optimizer_config::LocalSearchOptimizer;
-    candidate_observer = nothing,
-    parameters...,
+        icn::T,
+        configurations::Configurations,
+        metric_function::Union{Function, Vector{Function}},
+        optimizer_config::LocalSearchOptimizer;
+        candidate_observer = nothing,
+        parameters...
 ) where {T <: AbstractICN}
     @debug "starting debug opt"
     m = model(; kind = :icn)
@@ -137,7 +137,7 @@ function CompositionalNetworks.optimize!(
                 configurations,
                 solution_vector;
                 weights_validity = weights_validity,
-                parameters...,
+                parameters...
             )
         else
             minimum(
@@ -146,9 +146,9 @@ function CompositionalNetworks.optimize!(
                     configurations,
                     solution_vector;
                     weights_validity = weights_validity,
-                    parameters...,
+                    parameters...
                 ),
-                metric_function,
+                metric_function
             )
         end
 
@@ -158,7 +158,7 @@ function CompositionalNetworks.optimize!(
                 weights = BitVector(w),
                 structural_valid = weights_validity,
                 training_error = Float64(score),
-                objective = Float64(objective),
+                objective = Float64(objective)
             ))
         end
         return objective
@@ -187,9 +187,8 @@ function CompositionalNetworks.optimize!(
         append!(local_iterations, _solver_iterations.(search_solver.subs))
     end
     optimizer_config.telemetry[:local_trajectory_iterations] = local_iterations
-    optimizer_config.telemetry[:local_total_iterations] =
-        any(ismissing, local_iterations) ?
-        missing : sum(local_iterations)
+    optimizer_config.telemetry[:local_total_iterations] = any(ismissing, local_iterations) ?
+                                                          missing : sum(local_iterations)
     termination_status = if deadline_reached[]
         :time_limit
     elseif hasproperty(search_solver, :status)
@@ -201,21 +200,21 @@ function CompositionalNetworks.optimize!(
     optimizer_config.telemetry[:time_limit_reached] = termination_status === :time_limit
     requested_iterations = last(optimizer_config.options.iteration)
     optimizer_config.telemetry[:requested_iterations] = requested_iterations
-    optimizer_config.telemetry[:exact_fixed_work] =
-        termination_status ===
-        :iteration_limit &&
-        (
-            ismissing(optimizer_config.telemetry[:iterations]) ||
-            optimizer_config.telemetry[:iterations] ==
-            requested_iterations
-        )
+    optimizer_config.telemetry[:exact_fixed_work] = termination_status ===
+                                                    :iteration_limit &&
+                                                    (
+        ismissing(optimizer_config.telemetry[:iterations]) ||
+        optimizer_config.telemetry[:iterations] ==
+        requested_iterations
+    )
     @debug "pool" search_solver.pool best_values(search_solver.pool) best_values(search_solver) search_solver.pool.configurations
 
     # Return best values
 
     structural_validity = found &&
                           apply!(icn, BitVector(collect(best_values(search_solver))))
-    structural_validity || (structural_validity = CompositionalNetworks.generate_new_valid_weights!(icn))
+    structural_validity ||
+        (structural_validity = CompositionalNetworks.generate_new_valid_weights!(icn))
 
     weights_validity = training_metric_valid(
         icn,
@@ -223,7 +222,7 @@ function CompositionalNetworks.optimize!(
         solution_vector,
         metric_function;
         weights_validity = structural_validity,
-        parameters...,
+        parameters...
     )
 
     return icn => weights_validity

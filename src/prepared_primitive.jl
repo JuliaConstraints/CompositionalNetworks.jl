@@ -1,16 +1,17 @@
 # A concrete callable whose normalized pair program is a type parameter.  The
 # generated call method below turns that program into scalar loops, so evaluating
 # it needs neither the interpreter's result dictionary nor intermediate arrays.
-struct _PreparedPrimitive{P,R} <: Function
+struct _PreparedPrimitive{P, R} <: Function
     relation::R
 end
 
 const _PREPARED_PAIR_OPERATIONS = (
-    :all_index_pairs, :adjacent_index_pairs, :aligned_index_pairs,
+    :all_index_pairs, :adjacent_index_pairs, :aligned_index_pairs
 )
 
-_prepared_empty_input(reference) =
+function _prepared_empty_input(reference)
     reference isa InputReference && isempty(reference.indices)
+end
 
 function _prepared_node(nodes, name)
     for node in nodes
@@ -81,7 +82,7 @@ function _prepared_value_descriptor(nodes, reference)
     (!isnothing(gather) && gather[2] === :gather) || return nothing
     operands = gather[3]
     length(operands) == 3 && _prepared_empty_input(operands[1]) &&
-        _prepared_empty_input(operands[3]) || return nothing
+    _prepared_empty_input(operands[3]) || return nothing
     indices = _prepared_node(nodes, operands[2])
     isnothing(indices) && return nothing
     if indices[2] in (:first_indices, :second_indices)
@@ -131,10 +132,10 @@ function _prepared_plan(nodes)
     return ((domain, left[2], right[2], reducer, Tuple(checks)), comparison[3][3])
 end
 
-@inline _prepared_pair_check(::Val{operation}, values::AbstractVector{<:Real}) where {operation} =
-    Base.require_one_based_indexing(values)
-@inline _prepared_pair_check(::Val{operation}, values) where {operation} =
-    throw(MethodError(_primitive, (Val(operation), values)))
+@inline _prepared_pair_check(::Val{operation},
+    values::AbstractVector{<:Real}) where {operation} = Base.require_one_based_indexing(values)
+@inline _prepared_pair_check(::Val{operation}, values) where {operation} = throw(MethodError(
+    _primitive, (Val(operation), values)))
 
 @inline function _prepared_gather_check(source::AbstractVector{<:Real}, assignment)
     Base.require_one_based_indexing(source)
@@ -144,8 +145,8 @@ end
     return nothing
 end
 @inline _prepared_gather_check(source::Real, assignment) = nothing
-@inline _prepared_gather_check(source, assignment) =
-    throw(MethodError(_primitive, (Val(:gather), source, assignment)))
+@inline _prepared_gather_check(source, assignment) = throw(MethodError(
+    _primitive, (Val(:gather), source, assignment)))
 
 # Keep the relation call outside the reduction helper: map(compare) is eager in
 # the interpreter, so every relation call must happen even when all/any could
@@ -178,7 +179,7 @@ function _prepared_ast(plan)
         left = aligned ? :prepared_aligned : :prepared_left,
         right = aligned ? :prepared_aligned :
                 (adjacent ? :(prepared_left + 1) : :prepared_right),
-        index = :prepared_aligned,
+        index = :prepared_aligned
     )
     left_value = _prepared_value_ast(domain, left_kind, variables)
     right_value = _prepared_value_ast(domain, right_kind, variables)
@@ -203,7 +204,7 @@ function _prepared_ast(plan)
     return Expr(:block, prologue, initial, loop, :(return Int(!prepared_state)))
 end
 
-@generated function (prepared::_PreparedPrimitive{P,R})(x; parameters...) where {P,R}
+@generated function (prepared::_PreparedPrimitive{P, R})(x; parameters...) where {P, R}
     return _prepared_ast(P)
 end
 
@@ -234,9 +235,10 @@ function prepare_primitive(decoded::DecodedPrimitiveICN{:wired_graph})
     plan, relation = prepared
     relation_type = typeof(relation)
     try
-        return _PreparedPrimitive{plan,relation_type}(relation)
+        return _PreparedPrimitive{plan, relation_type}(relation)
     catch error
-        error isa TypeError || error isa ArgumentError || error isa ErrorException || rethrow()
+        error isa TypeError || error isa ArgumentError || error isa ErrorException ||
+            rethrow()
         return decoded
     end
 end

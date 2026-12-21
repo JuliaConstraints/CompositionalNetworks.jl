@@ -32,8 +32,8 @@ const GroupReduction = LayerCore(
         id = :((x) -> identity(x)),
         minimum = :(
             (x; dim = 1) -> CompositionalNetworks._group_minimum(x, 2 * Int(dim))
-        ),
-    ),
+        )
+    )
 )
 
 @testitem "Group minimum is a single axis reduction" begin

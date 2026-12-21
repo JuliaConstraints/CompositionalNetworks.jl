@@ -18,6 +18,7 @@ function _zero_extent_group_mask(values, pair_vars, dimensions::Int, enabled::Bo
     enabled || return output
     group = 0
     @inbounds for first_task in 1:(tasks - 1), second_task in (first_task + 1):tasks
+
         group += 1
         _pair_is_disabled(
             parameters, dimensions, first_task, second_task, true
@@ -40,11 +41,11 @@ const PairMask = LayerCore(
         id = :((x) -> identity(x)),
         zero_extent_groups = :(
             (x; pair_vars, dim = 1,
-                bool = true) -> CompositionalNetworks._zero_extent_group_mask(
-                x, pair_vars, Int(dim), Bool(bool)
-            )
-        ),
-    ),
+            bool = true) -> CompositionalNetworks._zero_extent_group_mask(
+            x, pair_vars, Int(dim), Bool(bool)
+        )
+        )
+    )
 )
 
 @testitem "Pair masking is independent from margin and reduction operations" begin

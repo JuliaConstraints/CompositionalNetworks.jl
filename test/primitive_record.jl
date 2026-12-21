@@ -46,11 +46,11 @@ using CompositionalNetworks
             CN.CompositionPrimitive(:comparison, :compare,
                 (CN.InputReference(), values, (==))),
             CN.CompositionPrimitive(:result, :reduce_boolean_score,
-                (:comparison, Val(:all))),
+                (:comparison, Val(:all)))
         ]
         ir = CN._checked_primitive_ir(Val(:wired_graph), nodes, [:values];
             sources = Dict(values => CN._INPUT_PORT))
-        decoded = CN.DecodedPrimitiveICN(ir, Dict{Symbol,Any}(:values => [1, 2, 3]))
+        decoded = CN.DecodedPrimitiveICN(ir, Dict{Symbol, Any}(:values => [1, 2, 3]))
         restored = roundtrip(decoded)
         @test restored([1, 2, 3]) == decoded([1, 2, 3])
         @test restored([1, 9, 3]) == decoded([1, 9, 3])
@@ -61,10 +61,10 @@ using CompositionalNetworks
             input = CN.InputReference(indices...)
             nodes = CN.CompositionPrimitive[
                 CN.CompositionPrimitive(:total, :exact_numeric_sum, (input,)),
-                CN.CompositionPrimitive(:result, :scalar_violation, (:total, 0, (==))),
+                CN.CompositionPrimitive(:result, :scalar_violation, (:total, 0, (==)))
             ]
             ir = CN._checked_primitive_ir(Val(:wired_graph), nodes, Symbol[])
-            decoded = CN.DecodedPrimitiveICN(ir, Dict{Symbol,Any}())
+            decoded = CN.DecodedPrimitiveICN(ir, Dict{Symbol, Any}())
             restored = roundtrip(decoded)
             @test restored.ir.nodes[1].operands[1].indices == indices
             @test restored([1, 2, 3]) == decoded([1, 2, 3])
@@ -92,13 +92,13 @@ using CompositionalNetworks
         bad["nodes"][1]["operation"] = "not_an_operation"
         @test_throws ArgumentError CN._restore_primitive(bad)
         bad = deepcopy(valid)
-        bad["nodes"][1]["operands"][1] = Dict{String,Any}(
-            "type" => "node", "name" => "missing",
+        bad["nodes"][1]["operands"][1] = Dict{String, Any}(
+            "type" => "node", "name" => "missing"
         )
         @test_throws ArgumentError CN._restore_primitive(bad)
         bad = deepcopy(valid)
-        bad["nodes"][1]["operands"][1] = Dict{String,Any}(
-            "type" => "operator", "name" => "not_an_operator",
+        bad["nodes"][1]["operands"][1] = Dict{String, Any}(
+            "type" => "operator", "name" => "not_an_operator"
         )
         @test_throws ArgumentError CN._restore_primitive(bad)
         bad = deepcopy(valid)

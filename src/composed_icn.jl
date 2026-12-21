@@ -37,10 +37,10 @@ const _COMPOSED_REPETITIONS = (:once, :vals, :vals_rows, :vals_domain,
     :paired_vals,
     :take_first_id, :take_last_val, :valid_index)
 function ICNComponent(network::AbstractICN; inputs = (InputReference(),),
-    bindings = ((;
-        (p => ParameterReference(p)
-         for p in sort!(collect(network.parameters); by = string))...),),
-    repetitions = (:once,), reductions = (:forall_sum,))
+        bindings = ((;
+            (p => ParameterReference(p)
+        for p in sort!(collect(network.parameters); by = string))...),),
+        repetitions = (:once,), reductions = (:forall_sum,))
     all(!isempty, (inputs, bindings, repetitions, reductions)) ||
         throw(ArgumentError("component choices must be nonempty"))
     all(p -> p isa NamedTuple, bindings) ||
@@ -48,7 +48,8 @@ function ICNComponent(network::AbstractICN; inputs = (InputReference(),),
     all(q -> q in _COMPOSED_REDUCTIONS, reductions) ||
         throw(ArgumentError("unsupported reduction"))
     all(repetitions) do modes
-        return all(mode -> mode in _COMPOSED_REPETITIONS, modes isa Tuple ? modes : (modes,))
+        return all(mode -> mode in _COMPOSED_REPETITIONS, modes isa Tuple ? modes :
+                                                          (modes,))
     end || throw(ArgumentError("unsupported repetition"))
     return ICNComponent(
         network, Tuple(inputs), Tuple(bindings), Tuple(repetitions), Tuple(reductions))
@@ -109,7 +110,7 @@ end
 _check_component_reference(value, index) = nothing
 
 function ComposedICN(components; reductions = _COMPOSED_REDUCTIONS, constants = Dict{
-    Symbol, Any}())
+        Symbol, Any}())
     isempty(components) &&
         throw(ArgumentError("a composed ICN needs at least one component"))
     !isempty(reductions) && all(q -> q in _COMPOSED_REDUCTIONS, reductions) ||
@@ -160,7 +161,7 @@ No concept identifier, oracle or penalty callback is accepted. The ordinary buil
 still chooses the child grammar from resolved keyword names/types/shapes.
 """
 function learnable_binding(bindings::NamedTuple, sample_input;
-    input = InputReference(), runtime = (;), max_depth = 2, nodes = 0)
+        input = InputReference(), runtime = (;), max_depth = 2, nodes = 0)
     sample=resolve_parameters(bindings, sample_input, runtime)
     child=nodes>0 ? learnable_graph(sample; nodes) :
           learnable_composition(sample; max_depth)
@@ -304,7 +305,7 @@ function _repeat_contexts(mode::Symbol, x, p)
     mode === :before_index && return ((view(x, 1:(p.id - 1)), p),)
     mode === :after_index && return ((view(x, (p.id + 1):length(x)), p),)
     if mode in
-        (:rows, :columns, :row_pairs, :column_pairs, :adjacent_rows, :adjacent_columns)
+       (:rows, :columns, :row_pairs, :column_pairs, :adjacent_rows, :adjacent_columns)
         rows, columns = p.dim
         rows > 0 && columns > 0 && rows*columns == length(x) ||
             throw(DimensionMismatch("positive rectangular layout must match the flattened input"))
@@ -318,8 +319,8 @@ function _repeat_contexts(mode::Symbol, x, p)
         adjacent = mode in (:adjacent_rows, :adjacent_columns)
         return (
             (slices[i], (; retained..., pair_vars = slices[j]))
-            for i in 1:(length(slices) - 1) for j in (adjacent ? ((i + 1):(i + 1)) :
-                  ((i + 1):length(slices)))
+        for i in 1:(length(slices) - 1) for j in (adjacent ? ((i + 1):(i + 1)) :
+                                                  ((i + 1):length(slices)))
         )
     end
     if mode === :present_pairs
@@ -353,7 +354,7 @@ function _repeat_contexts(mode::Symbol, x, p)
                 end
                 (walk, p)
             end
-            for root in eachindex(x)
+        for root in eachindex(x)
         )
     elseif mode === :windows
         if first(p.window) isa Tuple
@@ -372,12 +373,10 @@ function _repeat_contexts(mode::Symbol, x, p)
             return (
                 (
                     view(x,
-                        [
-                            offsets[j]+mod1(step*strides[j]+k, lengths[j])
-                            for j in eachindex(lengths) for k in 1:widths[j]
-                        ]),
+                        [offsets[j]+mod1(step*strides[j]+k, lengths[j])
+                         for j in eachindex(lengths) for k in 1:widths[j]]),
                     retained)
-                for step in 0:(steps - 1)
+            for step in 0:(steps - 1)
             )
         end
         stride, width = p.window[1:2]
@@ -388,11 +387,11 @@ function _repeat_contexts(mode::Symbol, x, p)
         if circular
             return (
                 (view(x, [mod1(start+j, length(x)) for j in 0:(width - 1)]), retained)
-                for start in 1:stride:length(x)
+            for start in 1:stride:length(x)
             )
         end
         return ((view(x, start:(start + width - 1)), retained)
-                for start in 1:stride:(length(x) - width + 1))
+        for start in 1:stride:(length(x) - width + 1))
     end
     mode === :when_bool_true && return p.bool ? ((x, p),) : ()
     mode === :when_bool_false && return p.bool ? () : ((x, p),)
@@ -405,8 +404,7 @@ function _repeat_contexts(mode::Symbol, x, p)
             begin
                 filter_val, op, val = _vals_row_condition(rows, i)
                 (x, (; retained..., filter_val, op, val))
-            end
-            for i in axes(rows, 1)
+            end for i in axes(rows, 1)
         )
     elseif mode === :vals_domain
         return ((x, (; p..., vals = view(p.vals, :, 1))),)
@@ -423,9 +421,8 @@ function _repeat_contexts(mode::Symbol, x, p)
         return (
             begin
                 row = rows isa AbstractMatrix ? view(rows, i, :) : rows[i]
-                aligned_targets =
-                    haskey(p, :val) && (p.val isa AbstractVector ||
-                     (p.val isa Tuple && get(p, :op, nothing) isa Tuple))
+                aligned_targets = haskey(p, :val) && (p.val isa AbstractVector ||
+                                   (p.val isa Tuple && get(p, :op, nothing) isa Tuple))
                 val = aligned_targets ? p.val[i] : get(p, :val, nothing)
                 op = haskey(p, :op) && p.op isa Tuple ? p.op[i] : get(p, :op, nothing)
                 retained = Base.structdiff(p, NamedTuple{(:pair_vars, :op, :val)})
@@ -434,7 +431,7 @@ function _repeat_contexts(mode::Symbol, x, p)
                 mapped = haskey(p, :val) ? (; mapped..., val) : mapped
                 (x, mapped)
             end
-            for i in 1:n
+        for i in 1:n
         )
     end
     Base.require_one_based_indexing(x)
@@ -451,8 +448,7 @@ function _repeat_contexts(mode::Symbol, x, p)
                 (i:(i + 1))
             end
             (view(x, scope), p)
-        end
-        for i in 1:n
+        end for i in 1:n
     )
 end
 
@@ -514,7 +510,7 @@ function _active_components(network)
     return active
 end
 function evaluate(network::ComposedICN, config::Configuration;
-    weights_validity = check_weights_validity(network, network.weights), parameters...)
+        weights_validity = check_weights_validity(network, network.weights), parameters...)
     weights_validity || return Inf
     _component_weights!(network)
     outputs = Float64[]
@@ -576,7 +572,7 @@ accepts a concept identifier or hidden constraint oracle. Returned type/size dep
 on the structural signature, and larger depth increases the search space.
 """
 function learnable_composition(parameters::NamedTuple; factory = _signature_network,
-    include_direct = true, max_depth::Integer = 2)
+        include_direct = true, max_depth::Integer = 2)
     max_depth >= 1 || throw(ArgumentError("positive composition depth required"))
     bindings = ((; (name => ParameterReference(name) for name in keys(parameters))...),)
     function parameterized_network(parts; reductions = _COMPOSED_REDUCTIONS)
@@ -590,15 +586,14 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
     function assembled(component)
         parts = ICNComponent[]
         plan = structure_for_parameters(parameters)
-        aligned_conditions =
-            (haskey(parameters, :op) && parameters.op isa Tuple) ||
-            (
-                haskey(parameters, :pair_vars) &&
-                parameters.pair_vars isa AbstractMatrix &&
-                haskey(parameters, :val) &&
-                parameters.val isa AbstractVector &&
-                get(parameters, :op, nothing) !== in
-            )
+        aligned_conditions = (haskey(parameters, :op) && parameters.op isa Tuple) ||
+                             (
+            haskey(parameters, :pair_vars) &&
+            parameters.pair_vars isa AbstractMatrix &&
+            haskey(parameters, :val) &&
+            parameters.val isa AbstractVector &&
+            get(parameters, :op, nothing) !== in
+        )
         if include_direct && !isnothing(plan.direct_layers) && !aligned_conditions
             push!(parts, ICNComponent(factory(parameters); bindings))
         end
@@ -638,7 +633,8 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
         end
         network = parameterized_network(parts; reductions = (:forall_sum,))
         if events
-            outputs = only(b for b in network.blocks if b.component == 0 && b.role == :outputs)
+            outputs = only(b
+            for b in network.blocks if b.component == 0 && b.role == :outputs)
             network.weights[last(outputs.range)] = false
         end
         return network
@@ -661,7 +657,7 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
         end
         return parameterized_network([
             ICNComponent(child; bindings, repetitions = modes,
-                reductions = _COMPOSED_REDUCTIONS),
+            reductions = _COMPOSED_REDUCTIONS),
         ])
     elseif haskey(parameters, :pair_vars) && parameters.pair_vars isa NamedTuple
         parts = ICNComponent[]
@@ -683,12 +679,10 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
     elseif haskey(parameters, :dim) && parameters.dim isa Tuple{Integer, Integer}
         # Rectangular scope metadata introduces unary and paired slice choices.
         # All scopes and their leaf networks remain selectable by weights.
-        tuple_values =
-            get(parameters, :vals, nothing) isa AbstractVector &&
-            eltype(parameters.vals) <: Union{AbstractVector, Tuple}
-        sample =
-            tuple_values ? Base.structdiff(parameters, NamedTuple{(:dim, :vals)}) :
-            Base.structdiff(parameters, NamedTuple{(:dim,)})
+        tuple_values = get(parameters, :vals, nothing) isa AbstractVector &&
+                       eltype(parameters.vals) <: Union{AbstractVector, Tuple}
+        sample = tuple_values ? Base.structdiff(parameters, NamedTuple{(:dim, :vals)}) :
+                 Base.structdiff(parameters, NamedTuple{(:dim,)})
         scalar = learnable_composition(sample; factory, include_direct = true, max_depth)
         paired_sample = tuple_values ? Base.structdiff(parameters, NamedTuple{(:dim,)}) :
                         sample
@@ -709,7 +703,7 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
         end
         return parameterized_network(parts)
     elseif haskey(parameters, :window) &&
-        parameters.window isa
+           parameters.window isa
            Union{Tuple{Integer, Integer}, Tuple{Integer, Integer, Bool},
         Tuple{Tuple, Tuple, Tuple, Bool}}
         child = child_for(Base.structdiff(parameters, NamedTuple{(:window,)}))
@@ -743,7 +737,7 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
             # Larger capacity also exposes independent column projections. The
             # selected column and all operations on it are ordinary genotype bits.
             inputs = Tuple(ParameterReference(:vals, :, j)
-                           for j in axes(parameters.vals, 2))
+            for j in axes(parameters.vals, 2))
             push!(parts, ICNComponent(factory((;)); inputs, bindings = ((;),)))
         end
         return parameterized_network(parts)
@@ -753,27 +747,26 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
             factory, include_direct, max_depth)
         return parameterized_network([
             ICNComponent(
-                child; bindings, repetitions = (:pair_vars_groups,),
-                reductions = _COMPOSED_REDUCTIONS),
+            child; bindings, repetitions = (:pair_vars_groups,),
+            reductions = _COMPOSED_REDUCTIONS),
         ])
     elseif haskey(parameters, :pair_vars) &&
-        (parameters.pair_vars isa AbstractMatrix ||
+           (parameters.pair_vars isa AbstractMatrix ||
             _nested_parameter_rows(parameters.pair_vars))
         size(parameters.pair_vars, 1) > 0 ||
             throw(ArgumentError("construct a row network with a nonempty signature example"))
         sample = first(_repeat_contexts(:pair_vars_rows, Int[], parameters))[2]
-        repetitions =
-            (Missing <: eltype(sample.pair_vars) ||
-             Nothing <: eltype(sample.pair_vars)) ?
-            (:pair_vars_rows, (:pair_vars_rows, :present_pairs)) :
-            (:pair_vars_rows,)
+        repetitions = (Missing <: eltype(sample.pair_vars) ||
+                       Nothing <: eltype(sample.pair_vars)) ?
+                      (:pair_vars_rows, (:pair_vars_rows, :present_pairs)) :
+                      (:pair_vars_rows,)
         component = ICNComponent(child_for(sample); repetitions,
             bindings,
             reductions = _COMPOSED_REDUCTIONS)
         return assembled(component)
     elseif get(parameters, :vals, nothing) isa AbstractVector &&
-        eltype(parameters.vals) <: Union{AbstractVector, Tuple} &&
-        get(parameters, :pair_vars, nothing) isa AbstractVector
+           eltype(parameters.vals) <: Union{AbstractVector, Tuple} &&
+           get(parameters, :pair_vars, nothing) isa AbstractVector
         # Nested values induce independent comparisons against each value tuple.
         # Neither tuple membership nor its relation to the paired input is built
         # in: the leaf operations, sources, quantifiers and root reducer are bits.
@@ -795,12 +788,12 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
             reductions = _COMPOSED_REDUCTIONS)
         return assembled(component)
     elseif haskey(parameters, :filter_val) && haskey(parameters, :pair_vars) &&
-        parameters.pair_vars isa AbstractVector
+           parameters.pair_vars isa AbstractVector
         # A scalar comparison map followed by an aligned map is available from
         # the filter role and the paired-vector role, independently of a concept.
         mapped = factory((; op = (!=), val = parameters.filter_val))
         map_bindings = Tuple((; op, val = ParameterReference(:filter_val))
-                             for op in ((==), (!=), (<), (<=), (>), (>=)))
+        for op in ((==), (!=), (<), (<=), (>), (>=)))
         projected = factory(Base.structdiff(parameters, NamedTuple{(:filter_val,)}))
         parts = ICNComponent[]
         include_direct && push!(parts, ICNComponent(factory(parameters); bindings))
@@ -813,7 +806,7 @@ function learnable_composition(parameters::NamedTuple; factory = _signature_netw
         return parameterized_network(parts)
     end
     if max_depth > 2 && get(parameters, :pair_vars, nothing) isa AbstractVector &&
-        haskey(parameters, :op) && haskey(parameters, :val)
+       haskey(parameters, :op) && haskey(parameters, :val)
         sample=(; parameters..., filter_val = zero(eltype(parameters.pair_vars)))
         return parameterized_network([
             ICNComponent(factory(parameters); bindings),
@@ -833,7 +826,7 @@ useful when a witness needs several interacting ICNs. Index walks are meaningful
 on integer-valued scopes; zero is their invalid-index sentinel, not a penalty.
 """
 function learnable_graph(parameters::NamedTuple; nodes::Integer = 5,
-    literal_values = (0, 1, 2))
+        literal_values = (0, 1, 2))
     nodes > 0 || throw(ArgumentError("positive number of graph nodes required"))
     parts = ICNComponent[]
     for i in 1:nodes
@@ -841,12 +834,11 @@ function learnable_graph(parameters::NamedTuple; nodes::Integer = 5,
         inputs = (InputReference(), (ComponentReference(j) for j in 1:(i - 1))...,
             (ComponentReference(j; branches = true) for j in 1:(i - 1))...,
             (ParameterReference(name)
-             for (name, value) in pairs(parameters) if value isa AbstractVector)...)
+            for (name, value) in pairs(parameters) if value isa AbstractVector)...)
         base = (; (name => ParameterReference(name) for name in keys(parameters))...)
-        targets =
-            haskey(parameters, :val) ?
-            (ParameterReference(:val), literal_values...,
-                (ComponentReference(j, 1) for j in 1:(i - 1))...) : (nothing,)
+        targets = haskey(parameters, :val) ?
+                  (ParameterReference(:val), literal_values...,
+            (ComponentReference(j, 1) for j in 1:(i - 1))...) : (nothing,)
         operators = haskey(parameters, :op) ?
                     (ParameterReference(:op), (==), (!=), (<), (<=), (>), (>=)) : (nothing,)
         bindings = Tuple(
@@ -854,7 +846,7 @@ function learnable_graph(parameters::NamedTuple; nodes::Integer = 5,
                 p = haskey(parameters, :val) ? (; base..., val = target) : base
                 haskey(parameters, :op) ? (; p..., op = operator) : p
             end
-            for target in targets for operator in operators
+        for target in targets for operator in operators
         )
         repetitions = (:once, :singletons, :prefixes, :strict_prefixes,
             :adjacent_pairs, :successor_walks)
@@ -927,13 +919,11 @@ function canonical_key(decoded::DecodedComposedICN; kwargs...)
 end
 function symbols(network::ComposedICN; simplified = true)
     _component_weights!(network)
-    return [
-        (; component = i, operations = symbols(part.network; simplified),
-            input = part.inputs[_composition_choice(network, i, :input)],
-            binding = part.bindings[_composition_choice(network, i, :binding)],
-            repetition = part.repetitions[_composition_choice(network, i, :repetition)],
-            reduction = part.reductions[_composition_choice(network, i, :reduction)])
-        for (i, part) in enumerate(network.components)
-    ]
+    return [(; component = i, operations = symbols(part.network; simplified),
+                input = part.inputs[_composition_choice(network, i, :input)],
+                binding = part.bindings[_composition_choice(network, i, :binding)],
+                repetition = part.repetitions[_composition_choice(network, i, :repetition)],
+                reduction = part.reductions[_composition_choice(network, i, :reduction)])
+            for (i, part) in enumerate(network.components)]
 end
 symbols(decoded::DecodedComposedICN; kwargs...) = symbols(decoded.network; kwargs...)

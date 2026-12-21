@@ -78,9 +78,11 @@ end
     # Test both labelings of the tied master solutions to avoid depending on
     # which one HiGHS visits first.
     positive_losses = (1e-15, 1e-30, big(1) // big(10)^400)
-    for (zero_weights, positive_weights) in (tied, reverse(tied)), positive_loss in positive_losses,
-            optimizer in (CN.JuMPExactOptimizer(HiGHS.Optimizer),
-                CN.StructuralEnumerationOptimizer(; enumerate_training_exact=true))
+    for (zero_weights, positive_weights) in (tied, reverse(tied)),
+        positive_loss in positive_losses,
+        optimizer in (CN.JuMPExactOptimizer(HiGHS.Optimizer),
+            CN.StructuralEnumerationOptimizer(; enumerate_training_exact = true))
+
         network = CN.ICN(; layers, parameters = [:op, :val])
         function metric(candidate, args...; kwargs...)
             candidate.weights == zero_weights && return 0.0
@@ -159,7 +161,7 @@ end
     _, tiny_valid = CN.explore_learn(
         domains, all_different, limited;
         icn = CN.ICN(parameters = [:dom_size, :numvars]),
-        metric_function = (args...; kwargs...) -> tiny,
+        metric_function = (args...; kwargs...) -> tiny
     )
     @test !tiny_valid
     @test limited.telemetry[:termination_reason] === :candidate_limit

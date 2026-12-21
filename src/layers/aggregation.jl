@@ -23,8 +23,8 @@ const Aggregation = LayerCore(
         first_or_zero = :((x) -> isempty(x) ? zero(eltype(x)) : first(x)),
         argmin = :((x) -> isempty(x) ? 0 : argmin(x)),
         argmax = :((x) -> isempty(x) ? 0 : argmax(x)),
-        at = :((x; id) -> x[id]),
-    ),
+        at = :((x; id) -> x[id])
+    )
 )
 
 ## SECTION - Test Items

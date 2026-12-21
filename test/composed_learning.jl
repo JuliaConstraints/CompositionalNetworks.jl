@@ -16,17 +16,21 @@
     function small(p)
         layers = CN.AbstractLayer[]
         haskey(p, :pair_vars) && push!(layers, subset(CN.PairedMap, (:prod, :sum)))
-        append!(layers, [subset(CN.Transformation, (:id,)), subset(CN.Arithmetic, (:sum,)),
-            subset(CN.Aggregation, (:sum, :count_elements)), subset(CN.Comparison, (:condition_residual, :id))])
+        append!(layers,
+            [subset(CN.Transformation, (:id,)), subset(CN.Arithmetic, (:sum,)),
+                subset(CN.Aggregation, (:sum, :count_elements)), subset(
+                    CN.Comparison, (:condition_residual, :id))])
         return CN.ICN(; layers, parameters = collect(keys(p)), parameter_values = p,
             connection = UInt32.(eachindex(layers)))
     end
     function labels(concept, n, domain)
         return Set{CN.Configuration}(concept(x) ? CN.Solution(x) : CN.NonSolution(x)
-            for x in (collect(tuple) for tuple in Iterators.product(ntuple(_ -> domain, n)...)))
+        for x in (collect(tuple) for tuple in Iterators.product(ntuple(_ -> domain, n)...)))
     end
     function choose!(network, component, role, index)
-        block = only(b for b in CN.composition_weight_blocks(network) if b.component == component && b.role == role)
+        block = only(b
+        for b in CN.composition_weight_blocks(network)
+        if b.component == component && b.role == role)
         network.weights[block.range] .= false
         network.weights[first(block.range) + index - 1] = true
     end
@@ -39,7 +43,8 @@
         @test only(network.components).repetitions == (:pair_vars_rows,)
         configurations = labels(x -> sum(x .* [1, 2, 3]) <= 5 && sum(x .* [3, 2, 1]) >= 7, 3, 0:2)
         optimizer = CN.StructuralEnumerationOptimizer(; max_candidates = 1000, time_limit = 30.0)
-        result = CN.optimize!(network, configurations, CN.zero_set_loss, optimizer; params...)
+        result = CN.optimize!(
+            network, configurations, CN.zero_set_loss, optimizer; params...)
         @test last(result)
         @test optimizer.telemetry[:candidates_evaluated] > 0
         @test optimizer.telemetry[:termination_reason] === :zero_error
@@ -52,13 +57,15 @@
         errors = Float64[]
         exhaustive_result = CN.optimize!(exhaustive_network, configurations,
             CN.zero_set_loss, exhaustive;
-            candidate_observer = candidate -> candidate.structural_valid && push!(errors, candidate.training_error),
+            candidate_observer = candidate -> candidate.structural_valid &&
+                                              push!(errors, candidate.training_error),
             params...)
         @test last(exhaustive_result)
         @test exhaustive.telemetry[:termination_reason] === :exhausted
         @test exhaustive.telemetry[:exact]
         @test length(errors) == exhaustive.telemetry[:candidates_evaluated]
-        @test minimum(errors) == CN.zero_set_loss(exhaustive_network, configurations; params...) == 0
+        @test minimum(errors) ==
+              CN.zero_set_loss(exhaustive_network, configurations; params...) == 0
         @test exhaustive.telemetry[:best_objective] <= optimizer.telemetry[:best_objective]
         saved_weights = copy(network.weights)
         @test count(identity, saved_weights) > 0
@@ -66,11 +73,14 @@
         rebuilt = CN.learnable_composition(params; factory = small, include_direct = false, max_depth = 1)
         @test CN.apply!(rebuilt, saved_weights)
         decoded = CN.composition(rebuilt)
-        for n in (3, 5), x in (collect(t) for t in Iterators.product(ntuple(_ -> 0:1, n)...))
+        for n in (3, 5),
+            x in (collect(t) for t in Iterators.product(ntuple(_ -> 0:1, n)...))
+
             coeffs = vcat(permutedims(collect(1:n)), permutedims(collect(n:-1:1)))
             targets = [n, n + 1]
             p = (; pair_vars = coeffs, op = ((<=), (>=)), val = targets)
-            expected = sum(x .* coeffs[1, :]) <= targets[1] && sum(x .* coeffs[2, :]) >= targets[2]
+            expected = sum(x .* coeffs[1, :]) <= targets[1] &&
+                       sum(x .* coeffs[2, :]) >= targets[2]
             @test iszero(decoded(x; p...)) == expected
             @test decoded(x; p...) == CN.evaluate(rebuilt, CN.Solution(x); p...)
         end
@@ -89,7 +99,7 @@
         @test CN.zero_set_loss(rebuilt, configurations; params...) == 0
         dict_weights = Dictionaries.Dictionary(collect(eachindex(saved_weights)), collect(saved_weights))
         @test CN.apply!(rebuilt, dict_weights)
-        @test_throws DimensionMismatch CN.apply!(rebuilt, saved_weights[1:end-1])
+        @test_throws DimensionMismatch CN.apply!(rebuilt, saved_weights[1:(end - 1)])
     end
 
     @testset "Structural enumeration finds the positive minimum of a sum grammar" begin
@@ -108,12 +118,13 @@
         # the four binary assignments without using the ICN or its enumerator.
         assignments = ((0, 0), (0, 1), (1, 0), (1, 1))
         reference_errors = Dict(target =>
-            count(x -> (sum(x) == target) != (first(x) == 1), assignments)
-            for target in targets)
+                                    count(x -> (sum(x) == target) != (first(x) == 1), assignments)
+        for target in targets)
         @test reference_errors == Dict(0 => 3, 1 => 2, 2 => 1)
 
-        binding_block = only(b for b in CN.composition_weight_blocks(network)
-            if b.component == 1 && b.role == :binding)
+        binding_block = only(b
+        for b in CN.composition_weight_blocks(network)
+        if b.component == 1 && b.role == :binding)
         observed_errors = Dict{Int, Float64}()
         function observe(candidate)
             @test candidate.structural_valid
@@ -144,8 +155,10 @@
         CN.optimize!(network, configurations, scaled, optimizer)
         @test optimizer.telemetry[:training_error_optimality_proven]
         @test optimizer.telemetry[:minimum_training_error_seen] == 1e-12
-        @test optimizer.telemetry[:best_training_error] > optimizer.telemetry[:minimum_training_error_seen]
-        @test optimizer.telemetry[:returned_training_error] == scaled(network, configurations)
+        @test optimizer.telemetry[:best_training_error] >
+              optimizer.telemetry[:minimum_training_error_seen]
+        @test optimizer.telemetry[:returned_training_error] ==
+              scaled(network, configurations)
         @test !optimizer.telemetry[:returned_training_error_optimality_proven]
 
         tiny = big(1) // big(10)^400
@@ -171,6 +184,7 @@
         @test valid
         decoded = CN.composition(network)
         for vals in ([0], [1, 2, 4], Int[]), x in ([0, 0, 0], [1, 1, 0], [1, 1, 2])
+
             @test iszero(decoded(x; vals, op = (==))) == (sum(x) in vals)
         end
     end
@@ -210,7 +224,8 @@
         rebuilt = CN.learnable_composition(p; factory = small, include_direct = false, max_depth = 2)
         @test CN.apply!(rebuilt, weights)
         decoded = CN.composition(rebuilt)
-        for vals in ([1, 3], [0, 2, 4]), n in (3, 5), tuple in Iterators.product(ntuple(_ -> 0:3, n)...)
+        for vals in ([1, 3], [0, 2, 4]), n in (3, 5),
+            tuple in Iterators.product(ntuple(_ -> 0:3, n)...)
             x = collect(tuple)
             @test iszero(decoded(x; vals, op = (==))) == all(v -> v in vals, x)
         end
@@ -226,7 +241,8 @@
         second = CN.ICNComponent(child;
             inputs = (CN.InputReference(), CN.ComponentReference(1; branches = true)),
             bindings = ((; op = (==), val = 0), (; op = (==), val = 3)))
-        network = CN.ComposedICN([first_node, second]; reductions = (:forall_sum, :exists_min))
+        network = CN.ComposedICN([first_node, second]; reductions = (
+            :forall_sum, :exists_min))
         # Restrict each operation to its first alternative: id/sum/sum/condition.
         for b in CN.composition_weight_blocks(network)
             network.weights[b.range] .= false
@@ -241,9 +257,12 @@
         @test CN.evaluate(network, CN.Solution([1, 2, 3])) == 6
         choose!(network, 2, :binding, 2)
         @test CN.evaluate(network, CN.Solution([1, 2, 3])) == 3
-        @test_throws ArgumentError CN.ComposedICN([CN.ICNComponent(child; inputs = (CN.ComponentReference(1),))])
+        @test_throws ArgumentError CN.ComposedICN([CN.ICNComponent(
+            child; inputs = (CN.ComponentReference(1),))])
         @test_throws ArgumentError CN.ComposedICN([CN.ICNComponent(child; inputs = (identity,))])
-        block = only(b for b in CN.composition_weight_blocks(network) if b.component == 2 && b.role == :input)
+        block = only(b
+        for b in CN.composition_weight_blocks(network)
+        if b.component == 2 && b.role == :input)
         network.weights[block.range] .= true
         @test !CN.check_weights_validity(network, network.weights)
         @test CN.evaluate(network, CN.Solution([1, 2, 3])) == Inf
@@ -269,30 +288,37 @@
                 CN.composition_weight_blocks(network))
             network.weights[first(first(blocks).range):last(last(blocks).range)] .= child.weights
         end
-        install_operations!(network, 1, (:filter_equal_filter_val, :id, :sum, :count_elements, :condition_residual))
+        install_operations!(network, 1,
+            (:filter_equal_filter_val, :id, :sum, :count_elements, :condition_residual))
         install_operations!(network, 2, (:filter_ne_vals, :id, :sum, :count_elements, :id))
         for b in CN.composition_weight_blocks(network)
             b.role === :operation && continue
             network.weights[b.range] .= false
             network.weights[first(b.range)] = true
         end
-        block = only(b for b in CN.composition_weight_blocks(network) if b.component == 0 && b.role == :outputs)
+        block = only(b
+        for b in CN.composition_weight_blocks(network)
+        if b.component == 0 && b.role == :outputs)
         network.weights[block.range] .= true
         @test CN.apply!(network, copy(network.weights))
         decoded = CN.composition(network)
-        for n in (3, 4), tuple in Iterators.product(ntuple(_ -> 0:3, n)...), closed in (false, true)
+        for n in (3, 4), tuple in Iterators.product(ntuple(_ -> 0:3, n)...),
+            closed in (false, true)
             x = collect(tuple)
-            expected = count(==(1), x) == 2 && count(==(3), x) == 1 && (!closed || all(v -> v in (1, 3), x))
+            expected = count(==(1), x) == 2 && count(==(3), x) == 1 &&
+                       (!closed || all(v -> v in (1, 3), x))
             @test iszero(decoded(x; vals = p.vals, bool = closed)) == expected
         end
         rebuilt = CN.learnable_composition((; vals = [0 1; 2 2], bool = true))
         @test CN.apply!(rebuilt, copy(network.weights))
-        @test CN.evaluate(rebuilt, CN.Solution([0, 2, 2]); vals = [0 1; 2 2], bool = true) == 0
+        @test CN.evaluate(rebuilt, CN.Solution([0, 2, 2]); vals = [0 1; 2 2], bool = true) ==
+              0
         @test !isempty(CN.symbols(decoded))
         # No-parameter / scalar-val signatures still use the original four layers.
         @test CN.learnable_composition((;)) isa CN.ICN
         scalar = CN.learnable_composition((; val = 2))
-        @test [layer.name for layer in scalar.layers] == [:Transformation, :Arithmetic, :Aggregation, :Comparison]
+        @test [layer.name for layer in scalar.layers] ==
+              [:Transformation, :Arithmetic, :Aggregation, :Comparison]
     end
 end
 
@@ -300,32 +326,39 @@ end
     using Test
     import CompositionalNetworks as CN
     z=collect(1:10)
-    refs=(;pair_vars=CN.ReshapedReference(CN.InputReference([1,2,1,4]),(2,2)),val=CN.InputReference(1))
-    resolved=CN.resolve_parameters(refs,z,(;))
-    @test resolved.pair_vars==[1 1;2 4]
+    refs=(; pair_vars = CN.ReshapedReference(CN.InputReference([1, 2, 1, 4]), (2, 2)),
+        val = CN.InputReference(1))
+    resolved=CN.resolve_parameters(refs, z, (;))
+    @test resolved.pair_vars==[1 1; 2 4]
     z[1]=7
-    @test CN.resolve_parameters(refs,z,(;)).pair_vars==[7 7;2 4]
-    @test CN.resolve_parameters(refs,z,(;)).val==7
-    mixed=CN.ReshapedReference((0,1,((<=),CN.InputReference(1)),((==),CN.InputReference(2))),(2,2))
-    @test CN.resolve_parameters((;vals=mixed),z,(;)).vals == Any[0 ((<=),7);1 ((==),2)]
-    p=(;pair_vars=CN.InputReference(4:6),op=(==),val=CN.InputReference(1))
-    net=CN.learnable_binding(p,z;input=CN.InputReference(1:3))
+    @test CN.resolve_parameters(refs, z, (;)).pair_vars==[7 7; 2 4]
+    @test CN.resolve_parameters(refs, z, (;)).val==7
+    mixed=CN.ReshapedReference(
+        (
+            0, 1, ((<=), CN.InputReference(1)), ((==), CN.InputReference(2))), (2, 2))
+    @test CN.resolve_parameters((; vals = mixed), z, (;)).vals ==
+          Any[0 ((<=), 7); 1 ((==), 2)]
+    p=(; pair_vars = CN.InputReference(4:6), op = (==), val = CN.InputReference(1))
+    net=CN.learnable_binding(p, z; input = CN.InputReference(1:3))
     @test net isa CN.ComposedICN
     @test isempty(net.parameters)
     @test isempty(net.constants)
     @test_throws DimensionMismatch CN.resolve_parameters(
-        (;val=CN.ReshapedReference(CN.InputReference(1:3),(2,2))),z,(;))
-    @test_throws BoundsError CN.learnable_binding((;val=CN.InputReference(99)),z)
-    @test CN.learnable_composition((;id=nothing,op=(==),val=nothing)) isa CN.ComposedICN
+        (; val = CN.ReshapedReference(CN.InputReference(1:3), (2, 2))), z, (;))
+    @test_throws BoundsError CN.learnable_binding((; val = CN.InputReference(99)), z)
+    @test CN.learnable_composition((; id = nothing, op = (==), val = nothing)) isa
+          CN.ComposedICN
 end
 
-@testitem "LocalSearchSolvers consumes composed ICN genotype" tags=[:extension, :local_search_solvers] default_imports=false begin
+@testitem "LocalSearchSolvers consumes composed ICN genotype" tags=[
+    :extension, :local_search_solvers] default_imports=false begin
     using Test
     import CompositionalNetworks as CN
     import LocalSearchSolvers as LS
     params = (; vals = [1, 2], op = (==))
     network = CN.learnable_composition(params; include_direct = false, max_depth = 1)
-    configurations = Set{CN.Configuration}([CN.Solution([1, 0, 0]), CN.NonSolution([0, 0, 0])])
+    configurations = Set{CN.Configuration}([
+        CN.Solution([1, 0, 0]), CN.NonSolution([0, 0, 0])])
     observations = Int[]
     candidates = Any[]
     function metric(icn, configs, solutions; weights_validity, kwargs...)
@@ -333,7 +366,8 @@ end
         @test icn isa CN.ComposedICN
         return weights_validity ? CN.zero_set_loss(icn, configs, solutions; kwargs...) : Inf
     end
-    optimizer = CN.LocalSearchOptimizer(; options = LS.Options(
+    optimizer = CN.LocalSearchOptimizer(;
+        options = LS.Options(
         iteration = (false, 200), time_limit = 30.0, print_level = :silent,
         log_to_file = false, use_progress_meter = false,
         process_threads_map = Dict(1 => 1)))
@@ -389,7 +423,7 @@ end
     @test CN.evaluate(network, CN.Solution([0, 1, 1]); parameters...) == 9
     @test decoded([0, 1, 1]; parameters...) == 3
     @test only(node for node in CN.symbols(network) if node.name === :scores).operands ==
-        (:residuals, :segment_widths)
+          (:residuals, :segment_widths)
 
     occupied_parameters = (; pair_vars = ones(Int, 2, 2), op = (==), val = 1)
     occupied = CN.learnable_event_composition(occupied_parameters)
@@ -400,11 +434,12 @@ end
     @test CN.evaluate(occupied, CN.Solution([0, 3]); occupied_parameters...) == 1
 
     last_time = typemax(Int)
-    large_parameters = (; pair_vars = [2 2; last_time last_time], op = (<=), val = last_time)
+    large_parameters = (;
+        pair_vars = [2 2; last_time last_time], op = (<=), val = last_time)
     large = CN.learnable_event_composition(large_parameters)
     choose!(large, :magnitude_row, (CN.ParameterReference(:pair_vars), 2))
     @test CN.evaluate(large, CN.Solution([last_time, last_time]); large_parameters...) ==
-        Float64(last_time)
+          Float64(last_time)
 
     mixed = CN.learnable_composition(parameters)
     event_component = only(findall(c -> c.network isa CN.EventICN, mixed.components))
@@ -422,8 +457,10 @@ end
         network = CN.learnable_atomic_composition(parameters)
         configurations = Set{CN.Configuration}(
             accepts(x) ? CN.Solution(x) : CN.NonSolution(x) for x in inputs)
-        optimizer = CN.StructuralEnumerationOptimizer(; max_candidates = prod(network.weightlen))
-        trained, valid = CN.optimize!(network, configurations, CN.zero_set_loss, optimizer; parameters...)
+        optimizer = CN.StructuralEnumerationOptimizer(;
+            max_candidates = prod(network.weightlen))
+        trained, valid = CN.optimize!(
+            network, configurations, CN.zero_set_loss, optimizer; parameters...)
         @test valid
         @test iszero(optimizer.telemetry[:returned_training_error])
         return CN.composition(trained)
@@ -447,8 +484,8 @@ end
     aligned_order(x, offsets) = all(
         i -> x[i] <= x[i + 1] + offsets[i + 1], 1:(length(x) - 1))
     for (parameters, selected) in (
-            ((; first_bias = bias, second_bias = distractor, op = (<=)), :first_bias),
-            ((; first_bias = distractor, second_bias = bias, op = (<=)), :second_bias))
+        ((; first_bias = bias, second_bias = distractor, op = (<=)), :first_bias),
+        ((; first_bias = distractor, second_bias = bias, op = (<=)), :second_bias))
         learned = learn(parameters, triples, x -> aligned_order(x, bias))
         nodes = Dict(node.name => node for node in CN.composition_ir(learned).nodes)
         @test nodes[:pairs].operation === :adjacent_index_pairs
@@ -458,12 +495,13 @@ end
         @test nodes[:comparison].operands[2] === :affine_value
         heldout_bias = [1, -1, 2, 0]
         heldout_distractor = [2, -3, 5, 1]
-        first_bias, second_bias = selected === :first_bias ? (heldout_bias, heldout_distractor) :
+        first_bias, second_bias = selected === :first_bias ?
+                                  (heldout_bias, heldout_distractor) :
                                   (heldout_distractor, heldout_bias)
         for row in Iterators.product(-1:2, -1:2, -1:2, -1:2)
             x = collect(row)
             @test iszero(learned(x; first_bias, second_bias, op = (<=))) ==
-                aligned_order(x, heldout_bias)
+                  aligned_order(x, heldout_bias)
         end
     end
 

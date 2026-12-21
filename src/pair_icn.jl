@@ -5,7 +5,7 @@ _pair_operand(value) = value isa Union{Real, AbstractVector{<:Real}}
 
 function _pair_keyword_supported(name, value)
     name in (:numvars, :dom_size) && return value isa Real
-    name === :window && return value isa Tuple{Integer,Integer}
+    name === :window && return value isa Tuple{Integer, Integer}
     return value isa Function || _pair_operand(value)
 end
 
@@ -23,16 +23,17 @@ function learnable_pair_composition(parameters::NamedTuple)
     all(_pair_keyword_supported(name, value) for (name, value) in pairs(parameters)) ||
         throw(ArgumentError("pair expressions require numeric aligned operands or a scalar relation"))
     operands = Tuple(ParameterReference(name)
-                     for (name, value) in pairs(parameters)
-                     if name ∉ (:numvars, :dom_size) && _pair_operand(value))
+    for (name, value) in pairs(parameters)
+    if name ∉ (:numvars, :dom_size) && _pair_operand(value))
     sources = (InputReference(), operands...)
     affine = isempty(operands) ? (:identity,) :
              (:identity, :add_right, :subtract_right, :add_left, :subtract_left)
     pair_indices = isempty(operands) ? (:all_index_pairs, :adjacent_index_pairs) :
                    (:all_index_pairs, :adjacent_index_pairs, :aligned_index_pairs)
-    relations = (Tuple(ParameterReference(name)
-                       for (name, value) in pairs(parameters) if value isa Function)...,
-                 (==), (!=), (<), (<=), (>), (>=))
+    relations = (
+        Tuple(ParameterReference(name)
+        for (name, value) in pairs(parameters) if value isa Function)...,
+        (==), (!=), (<), (<=), (>), (>=))
     choices = (;
         pair_indices,
         left_source = sources,
@@ -40,7 +41,7 @@ function learnable_pair_composition(parameters::NamedTuple)
         offset_source = isempty(operands) ? (nothing,) : operands,
         affine,
         relation = relations,
-        reduction = (:sum, :maximum),
+        reduction = (:sum, :maximum)
     )
     return _primitive_network(Val(:pair), choices, keys(parameters))
 end
@@ -55,22 +56,29 @@ grammar offers local comparisons, and a scalar operand enables aggregation befor
 comparison.
 """
 function learnable_atomic_composition(parameters::NamedTuple)
-    matrices = Tuple(ParameterReference(name) for (name, value) in pairs(parameters)
-        if _event_rows(value))
-    aligned = Tuple(ParameterReference(name) for (name, value) in pairs(parameters)
-        if value isa AbstractVector{<:Real})
-    scalars = Tuple(ParameterReference(name) for (name, value) in pairs(parameters)
-        if value isa Real && name ∉ (:numvars, :dom_size))
+    matrices = Tuple(ParameterReference(name)
+    for (name, value) in pairs(parameters)
+    if _event_rows(value))
+    aligned = Tuple(ParameterReference(name)
+    for (name, value) in pairs(parameters)
+    if value isa AbstractVector{<:Real})
+    scalars = Tuple(ParameterReference(name)
+    for (name, value) in pairs(parameters)
+    if value isa Real && name ∉ (:numvars, :dom_size))
     if !isempty(matrices)
-        relations = Tuple(ParameterReference(name) for (name, value) in pairs(parameters)
-            if value isa Function && value !== in && value !== ∉)
-        scoped = (; matrix = matrices, pair_scope = (:all_index_pairs, :adjacent_index_pairs),
+        relations = Tuple(ParameterReference(name)
+        for (name, value) in pairs(parameters)
+        if value isa Function && value !== in && value !== ∉)
+        scoped = (;
+            matrix = matrices, pair_scope = (:all_index_pairs, :adjacent_index_pairs),
             row_operands = length(matrices) == 1 ?
-                (:row_values, :shift_left, :shift_right, :shift_both) :
-                (:row_values, :shift_left, :shift_right, :shift_both, :cross_rows, :cross_shifted),
+                           (:row_values, :shift_left, :shift_right, :shift_both) :
+                           (:row_values, :shift_left, :shift_right,
+                :shift_both, :cross_rows, :cross_shifted),
             right_matrix = matrices,
             scoped_relation = ((==), (!=), (<), (<=), relations...),
-            first_axis = (1, 2), inner_reduction = (:all, :any), outer_reduction = (:all, :any))
+            first_axis = (1, 2), inner_reduction = (:all, :any), outer_reduction = (
+                :all, :any))
         choices = if event_signature_supported(parameters)
             event = learnable_event_composition(parameters)
             (; route = (:event, :scoped), event.choices..., scoped...)
@@ -78,17 +86,21 @@ function learnable_atomic_composition(parameters::NamedTuple)
             (; route = (:scoped,), scoped...)
         end
         if !isempty(aligned)
-            vector_parameters = (; (name => value for (name, value) in pairs(parameters)
-                if _pair_keyword_supported(name, value))...)
+            vector_parameters = (;
+                (name => value
+            for (name, value) in pairs(parameters)
+            if _pair_keyword_supported(name, value))...)
             vector = learnable_pair_composition(vector_parameters)
-            vector_choices = (; (Symbol(:vector_, key) => value
-                for (key, value) in pairs(vector.choices))...)
+            vector_choices = (;
+                (Symbol(:vector_, key) => value
+            for (key, value) in pairs(vector.choices))...)
             if isempty(scalars)
-                choices = (; choices..., route = (choices.route..., :local), vector_choices...)
+                choices = (;
+                    choices..., route = (choices.route..., :local), vector_choices...)
             else
                 rows = Tuple(ParameterReference(name, row, Colon())
-                    for (name, matrix) in pairs(parameters) if _event_rows(matrix)
-                    for row in axes(matrix, 1))
+                for (name, matrix) in pairs(parameters) if _event_rows(matrix)
+                for row in axes(matrix, 1))
                 choices = (; choices..., route = (choices.route..., :aggregate, :local),
                     vector_choices..., terms = (nothing, aligned..., rows...), target = scalars)
             end
@@ -99,7 +111,7 @@ function learnable_atomic_composition(parameters::NamedTuple)
     isempty(scalars) && return pair
     choices = (; route = (:local, :aggregate), pair.choices...,
         terms = (nothing, aligned...), target = scalars)
-    if get(parameters, :window, nothing) isa Tuple{Integer,Integer}
+    if get(parameters, :window, nothing) isa Tuple{Integer, Integer}
         choices = (; choices..., route = (choices.route..., :windows),
             window_rhs = (scalars..., map(term -> (; term), (nothing, aligned...))...),
             window_reduction = (:all, :any))
@@ -113,8 +125,9 @@ const _PAIR_WIRING_BLOCKS = (:pair_indices, :left_source, :right_source, :offset
 function _primitive_ir(::Val{:wired_matrix}, selected, parameters)
     names = sort!(collect(parameters); by = string)
     if selected.route in (:local, :aggregate)
-        vector = (; (key => getproperty(selected, Symbol(:vector_, key))
-            for key in _PAIR_WIRING_BLOCKS)...)
+        vector = (;
+            (key => getproperty(selected, Symbol(:vector_, key))
+        for key in _PAIR_WIRING_BLOCKS)...)
         bindings = selected.route === :local ? (; selected.route, vector...) :
                    (; selected.route, vector..., selected.terms, selected.target)
         return PrimitiveCompositionIR{:wired_matrix}(
@@ -129,7 +142,7 @@ function _primitive_ir(::Val{:wired_matrix}, selected, parameters)
         CompositionPrimitive(:pairs, selected.pair_scope, (x,)),
         CompositionPrimitive(:left, :first_indices, (:pairs,)),
         CompositionPrimitive(:right, :second_indices, (:pairs,)),
-        CompositionPrimitive(:row_left, :gather_columns, (selected.matrix, :left, x)),
+        CompositionPrimitive(:row_left, :gather_columns, (selected.matrix, :left, x))
     ]
     left = :row_left
     right = :row_right
@@ -137,14 +150,16 @@ function _primitive_ir(::Val{:wired_matrix}, selected, parameters)
     comparison = :compare_pair_rows
     cross = mode in (:cross_rows, :cross_shifted)
     if mode === :cross_rows
-        push!(nodes, CompositionPrimitive(right, :gather_columns,
-            (selected.right_matrix, :right, x)))
+        push!(nodes,
+            CompositionPrimitive(right, :gather_columns,
+                (selected.right_matrix, :right, x)))
         comparison = :compare_cross_rows
     elseif mode === :shift_left
         push!(nodes,
             CompositionPrimitive(:input_left, :gather, (x, :left, x)),
             CompositionPrimitive(:input_right, :gather, (x, :right, x)),
-            CompositionPrimitive(:shifted, :add_pair_values_to_rows, (:row_left, :input_left)),
+            CompositionPrimitive(
+                :shifted, :add_pair_values_to_rows, (:row_left, :input_left)),
             CompositionPrimitive(right, :pair_row, (:input_right,)))
         left = :shifted
     elseif mode in (:shift_right, :shift_both, :cross_shifted)
@@ -152,22 +167,27 @@ function _primitive_ir(::Val{:wired_matrix}, selected, parameters)
             CompositionPrimitive(:input_right, :gather, (x, :right, x)),
             CompositionPrimitive(:matrix_right, :gather_columns,
                 (cross ? selected.right_matrix : selected.matrix, :right, x)),
-            CompositionPrimitive(right, :add_pair_values_to_rows, (:matrix_right, :input_right)))
+            CompositionPrimitive(
+                right, :add_pair_values_to_rows, (:matrix_right, :input_right)))
         if mode in (:shift_both, :cross_shifted)
             push!(nodes,
                 CompositionPrimitive(:input_left, :gather, (x, :left, x)),
-                CompositionPrimitive(:shifted, :add_pair_values_to_rows, (:row_left, :input_left)))
+                CompositionPrimitive(
+                    :shifted, :add_pair_values_to_rows, (:row_left, :input_left)))
             left = :shifted
         end
         cross && (comparison = :compare_cross_rows)
     else
-        push!(nodes, CompositionPrimitive(right, :gather_columns, (selected.matrix, :right, x)))
+        push!(nodes,
+            CompositionPrimitive(right, :gather_columns, (selected.matrix, :right, x)))
     end
     push!(nodes,
-        CompositionPrimitive(:comparisons, comparison, (left, right, selected.scoped_relation)),
+        CompositionPrimitive(
+            :comparisons, comparison, (left, right, selected.scoped_relation)),
         CompositionPrimitive(:inner, :reduce_boolean_axis,
             (:comparisons, selected.first_axis, Val(selected.inner_reduction))),
-        CompositionPrimitive(:result, :reduce_boolean_score, (:inner, Val(selected.outer_reduction))))
+        CompositionPrimitive(
+            :result, :reduce_boolean_score, (:inner, Val(selected.outer_reduction))))
     return _checked_primitive_ir(Val(:wired_matrix), nodes, names)
 end
 
@@ -197,10 +217,12 @@ end
 _reduce_boolean(::Val{:all}, values) = all(values)
 _reduce_boolean(::Val{:any}, values) = any(values)
 function _primitive(::Val{:reduce_boolean_axis}, matrix, axis, reducer)
-    return map(values -> _reduce_boolean(reducer, values), eachslice(matrix; dims = 3 - axis))
+    return map(
+        values -> _reduce_boolean(reducer, values), eachslice(matrix; dims = 3 - axis))
 end
-_primitive(::Val{:reduce_boolean_score}, values, reducer) =
+function _primitive(::Val{:reduce_boolean_score}, values, reducer)
     Int(!_reduce_boolean(reducer, values))
+end
 
 function _primitive_ir(::Val{:wired_vector}, selected, parameters)
     names = sort!(collect(parameters); by = string)
@@ -219,30 +241,39 @@ function _primitive_ir(::Val{:wired_vector}, selected, parameters)
     end
     if selected.route === :windows
         push!(nodes,
-            CompositionPrimitive(:scopes, :window_indices, (x, ParameterReference(:window))),
+            CompositionPrimitive(
+                :scopes, :window_indices, (x, ParameterReference(:window))),
             CompositionPrimitive(:totals, :window_totals, (terms, :scopes)))
         rhs = selected.window_rhs
         if rhs isa NamedTuple
             rhs_terms = x
             if !isnothing(rhs.term)
                 if isnothing(selected.terms)
-                    push!(nodes, CompositionPrimitive(:aligned_indices, :input_indices, (x,)))
+                    push!(
+                        nodes, CompositionPrimitive(:aligned_indices, :input_indices, (x,)))
                 end
                 push!(nodes,
-                    CompositionPrimitive(:rhs_weights, :gather, (rhs.term, :aligned_indices, x)),
+                    CompositionPrimitive(
+                        :rhs_weights, :gather, (rhs.term, :aligned_indices, x)),
                     CompositionPrimitive(:rhs_terms, :multiply_aligned, (x, :rhs_weights)))
                 rhs_terms = :rhs_terms
             end
-            push!(nodes, CompositionPrimitive(:rhs_totals, :window_totals, (rhs_terms, :scopes)),
-                CompositionPrimitive(:tests, :compare, (:totals, :rhs_totals, selected.relation)))
+            push!(nodes,
+                CompositionPrimitive(:rhs_totals, :window_totals, (rhs_terms, :scopes)),
+                CompositionPrimitive(
+                    :tests, :compare, (:totals, :rhs_totals, selected.relation)))
         else
-            push!(nodes, CompositionPrimitive(:tests, :compare_scalar, (:totals, rhs, selected.relation)))
+            push!(nodes,
+                CompositionPrimitive(
+                    :tests, :compare_scalar, (:totals, rhs, selected.relation)))
         end
-        push!(nodes, CompositionPrimitive(:result, :reduce_boolean_score,
-            (:tests, Val(selected.window_reduction))))
+        push!(nodes,
+            CompositionPrimitive(:result, :reduce_boolean_score,
+                (:tests, Val(selected.window_reduction))))
     else
         push!(nodes, CompositionPrimitive(:total, :exact_numeric_sum, (terms,)),
-            CompositionPrimitive(:result, :scalar_violation, (:total, selected.target, selected.relation)))
+            CompositionPrimitive(
+                :result, :scalar_violation, (:total, selected.target, selected.relation)))
     end
     return _checked_primitive_ir(Val(:wired_vector), nodes, names)
 end
@@ -250,30 +281,35 @@ end
 _primitive(::Val{:input_indices}, x) = axes(x, 1)
 _primitive(::Val{:multiply_aligned}, left, right) = _primitive_arithmetic(*, left, right)
 _primitive(::Val{:scalar_violation}, left, right, relation) = Int(!relation(left, right))
-_primitive(::Val{:scalar_membership_violation}, value, collection, relation) =
+function _primitive(::Val{:scalar_membership_violation}, value, collection, relation)
     Int(!relation(value, collection))
+end
 function _primitive(::Val{:exact_numeric_sum}, values)
     type = _primitive_numeric_type(values, values)
     return sum(value -> convert(type, value), values; init = zero(type))
 end
-function _primitive(::Val{:window_indices}, x, layout::Tuple{Integer,Integer})
+function _primitive(::Val{:window_indices}, x, layout::Tuple{Integer, Integer})
     stride, width = layout
-    stride > 0 && width > 0 || throw(ArgumentError("window stride and width must be positive"))
+    stride > 0 && width > 0 ||
+        throw(ArgumentError("window stride and width must be positive"))
     Base.require_one_based_indexing(x)
     return [start:(start + width - 1) for start in 1:stride:(length(x) - width + 1)]
 end
-function _primitive(::Val{:window_indices}, x, layout::Tuple{Integer,Integer,Bool})
+function _primitive(::Val{:window_indices}, x, layout::Tuple{Integer, Integer, Bool})
     stride, width, circular = layout
     circular || return _primitive(Val(:window_indices), x, (stride, width))
-    stride > 0 && width > 0 || throw(ArgumentError("window stride and width must be positive"))
+    stride > 0 && width > 0 ||
+        throw(ArgumentError("window stride and width must be positive"))
     Base.require_one_based_indexing(x)
     return [[mod1(start + offset, length(x)) for offset in 0:(width - 1)]
             for start in 1:stride:length(x)]
 end
-_primitive(::Val{:window_totals}, values, scopes) =
+function _primitive(::Val{:window_totals}, values, scopes)
     map(scope -> _primitive(Val(:exact_numeric_sum), view(values, scope)), scopes)
-_primitive(::Val{:compare_scalar}, values, target, relation) =
+end
+function _primitive(::Val{:compare_scalar}, values, target, relation)
     map(value -> relation(value, target), values)
+end
 
 function _active_wiring_blocks(::PrimitiveICN{:wired_vector}, route)
     route === :local && return _PAIR_WIRING_BLOCKS
@@ -282,19 +318,22 @@ function _active_wiring_blocks(::PrimitiveICN{:wired_vector}, route)
 end
 
 function _active_wiring_blocks(network::PrimitiveICN{:wired_matrix}, route)
-    scoped = (:matrix, :pair_scope, :row_operands, :right_matrix, :scoped_relation, :first_axis,
+    scoped = (
+        :matrix, :pair_scope, :row_operands, :right_matrix, :scoped_relation, :first_axis,
         :inner_reduction, :outer_reduction)
     route === :scoped && return scoped
     route === :aggregate && return (:terms, :target, :vector_relation)
     vector = map(key -> Symbol(:vector_, key), _PAIR_WIRING_BLOCKS)
     route === :local && return vector
-    return filter(role -> role ∉ (:route, :terms, :target) && role ∉ scoped &&
-        role ∉ vector, keys(network.choices))
+    return filter(
+        role -> role ∉ (:route, :terms, :target) && role ∉ scoped &&
+                role ∉ vector,
+        keys(network.choices))
 end
 
 function visit_structural_weights(visit,
-    network::Union{PrimitiveICN{:wired_vector}, PrimitiveICN{:wired_matrix}};
-    max_selected_per_nonmutex::Integer = typemax(Int))
+        network::Union{PrimitiveICN{:wired_vector}, PrimitiveICN{:wired_matrix}};
+        max_selected_per_nonmutex::Integer = typemax(Int))
     max_selected_per_nonmutex > 0 ||
         throw(ArgumentError("max_selected_per_nonmutex must be positive"))
     weights = falses(length(network.weights))
@@ -315,11 +354,12 @@ function visit_structural_weights(visit,
             range = block.range
             weights[range] .= false
             bits = if block.role === :right_matrix
-                mode_block = only(item for item in selected_blocks if item.role === :row_operands)
+                mode_block = only(item
+                for item in selected_blocks if item.role === :row_operands)
                 mode = network.choices.row_operands[
                     only(findall(view(weights, mode_block.range)))]
                 mode in (:cross_rows, :cross_shifted) ? range :
-                    (first(range):first(range))
+                (first(range):first(range))
             else
                 range
             end
@@ -341,8 +381,10 @@ function _primitive_ir(::Val{:pair}, selected, parameters)
         CompositionPrimitive(:pairs, selected.pair_indices, (x,)),
         CompositionPrimitive(:left_indices, :first_indices, (:pairs,)),
         CompositionPrimitive(:right_indices, :second_indices, (:pairs,)),
-        CompositionPrimitive(:left_gather, :gather, (selected.left_source, :left_indices, x)),
-        CompositionPrimitive(:right_gather, :gather, (selected.right_source, :right_indices, x)),
+        CompositionPrimitive(
+            :left_gather, :gather, (selected.left_source, :left_indices, x)),
+        CompositionPrimitive(
+            :right_gather, :gather, (selected.right_source, :right_indices, x))
     ]
     left, right = :left_gather, :right_gather
     if selected.affine !== :identity
@@ -350,7 +392,8 @@ function _primitive_ir(::Val{:pair}, selected, parameters)
         indices = left_affine ? :left_indices : :right_indices
         operation = selected.affine in (:add_left, :add_right) ? :add : :subtract
         push!(nodes,
-            CompositionPrimitive(:offset_gather, :gather, (selected.offset_source, indices, x)),
+            CompositionPrimitive(
+                :offset_gather, :gather, (selected.offset_source, indices, x)),
             CompositionPrimitive(:affine_value, operation,
                 (left_affine ? left : right, :offset_gather)))
         if left_affine
@@ -368,7 +411,8 @@ end
 
 function _primitive(::Val{:all_index_pairs}, values::AbstractVector{<:Real})
     Base.require_one_based_indexing(values)
-    return [(left, right) for left in 1:(length(values) - 1) for right in (left + 1):length(values)]
+    return [(left, right) for left in 1:(length(values) - 1)
+            for right in (left + 1):length(values)]
 end
 
 function _primitive(::Val{:adjacent_index_pairs}, values::AbstractVector{<:Real})

@@ -19,7 +19,8 @@ export AbstractOptimizer, GeneticOptimizer, JuMPExactOptimizer, LocalSearchOptim
 export generate_configurations, explore_learn
 export AbstractLayer,
        Transformation, Aggregation, LayerCore, Arithmetic, Comparison, SimpleFilter,
-       PairedMap, PairMask, GroupReduction, EventMap, ActiveEventMap, SegmentMap, Pointwise, Language,
+       PairedMap, PairMask, GroupReduction, EventMap, ActiveEventMap, SegmentMap, Pointwise,
+       Language,
        WeightedIntervalSegment, ICNBranchPlan, ICNStructurePlan,
        bind_branch_parameters, layers_for_parameters, structure_for_parameters
 export AbstractSolution, Solution, NonSolution, Configuration, Configurations, solutions
@@ -29,8 +30,10 @@ export AbstractICN,
 export Composition, AdditiveComposition, GroupedComposition, CompositionIR, CompositionLayer
 export composition_record, restore_composition
 export prepare_primitive
-export RoutedComposition, InputReference, ParameterReference, ReshapedReference, resolve_parameters
-export ComposedICN, ICNComponent, ComponentReference, learnable_composition, learnable_graph, learnable_binding,
+export RoutedComposition, InputReference, ParameterReference, ReshapedReference,
+       resolve_parameters
+export ComposedICN, ICNComponent, ComponentReference, learnable_composition,
+       learnable_graph, learnable_binding,
        composition_weight_blocks, zero_set_loss
 export ViewReference, ViewNode, ViewICN, learnable_views, view_weight_blocks
 export EventICN, EventCompositionIR, EventPrimitive, learnable_event_composition,
@@ -38,7 +41,8 @@ export EventICN, EventCompositionIR, EventPrimitive, learnable_event_composition
 export CompositionPrimitive, PrimitiveCompositionIR, PairICN, PairCompositionIR,
        learnable_pair_composition, learnable_atomic_composition, primitive_wiring_candidates
 export compose, compose_values, compose_matrix_rows, compose_parameter_rows,
-       composition, composition_ir, composition_workspace, composition_workspace_requirements,
+       composition, composition_ir, composition_workspace,
+       composition_workspace_requirements,
        parameterized_composition,
        MatrixRowsComposition, ParameterRowsComposition, ParameterBindingComposition
 export symbols, code, canonical_key, composition_to_file!

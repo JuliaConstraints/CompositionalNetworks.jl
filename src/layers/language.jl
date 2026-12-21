@@ -15,10 +15,9 @@ const Language = LayerCore(
             (x; language) -> [Float64(ConstraintCommons.accept(language, x))]
         ),
         distance = :(
-            (x; language) ->
-                [Float64(ConstraintCommons.language_distance(language, x))]
-        ),
-    ),
+            (x; language) -> [Float64(ConstraintCommons.language_distance(language, x))]
+        )
+    )
 )
 
 @testitem "Language layer is representation-independent" begin
@@ -28,7 +27,7 @@ const Language = LayerCore(
     automaton = Automaton(
         Dict((:start, 0) => :finish, (:start, 1) => :start),
         :start,
-        :finish,
+        :finish
     )
     diagram = MDD([Dict((:root, 0) => :finish)])
     automaton_layers = layers_for_parameters((; language = automaton))

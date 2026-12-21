@@ -41,8 +41,8 @@ const SegmentMap = LayerCore(
         widths = :((x) -> CompositionalNetworks._segment_widths(x)),
         condition_residuals = :(
             (x; op, val) -> CompositionalNetworks._segment_condition_residuals(x, op, val)
-        ),
-    ),
+        )
+    )
 )
 
 @testitem "Segment fields remain independently composable" begin

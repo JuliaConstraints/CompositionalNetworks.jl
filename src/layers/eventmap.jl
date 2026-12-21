@@ -92,7 +92,8 @@ conditions over the full time line; it has no effect on ordinary non-negative ca
 The active-only projection omits exterior and idle segments, retaining occupied
 segments even when their net load is zero. Its integer arithmetic is exact.
 """
-function _weighted_interval_segments(values, pair_vars, ::Val{active_only} = Val(false)) where {active_only}
+function _weighted_interval_segments(
+        values, pair_vars, ::Val{active_only} = Val(false)) where {active_only}
     _check_weighted_interval_arguments(values, pair_vars)
 
     lengths = @view pair_vars[1, :]
@@ -103,7 +104,8 @@ function _weighted_interval_segments(values, pair_vars, ::Val{active_only} = Val
         time_type <: Integer && (time_type = BigInt)
         load_type <: Integer && (load_type = BigInt)
     end
-    event_type = active_only ? Tuple{time_type,load_type,Int} : Tuple{time_type,load_type}
+    event_type = active_only ? Tuple{time_type, load_type, Int} :
+                 Tuple{time_type, load_type}
     events = Vector{event_type}(undef, 2length(values))
     @inbounds for task in eachindex(values)
         event = 2task - 1
@@ -154,11 +156,11 @@ const EventMap = LayerCore(
     (:(AbstractVector),) => AbstractVector,
     (
         weighted_interval_segments = :(
-            (x; pair_vars) -> CompositionalNetworks._weighted_interval_segments(
-                x, pair_vars
-            )
-        ),
+        (x; pair_vars) -> CompositionalNetworks._weighted_interval_segments(
+        x, pair_vars
+    )
     ),
+    )
 )
 
 """Sweep weighted intervals over occupied segments, including zero net loads."""
@@ -168,11 +170,11 @@ const ActiveEventMap = LayerCore(
     (:(AbstractVector),) => AbstractVector,
     (
         active_interval_segments = :(
-            (x; pair_vars) -> CompositionalNetworks._weighted_interval_segments(
-                x, pair_vars, Val(true)
-            )
-        ),
+        (x; pair_vars) -> CompositionalNetworks._weighted_interval_segments(
+        x, pair_vars, Val(true)
+    )
     ),
+    )
 )
 
 @testitem "Active interval segments retain occupied zero loads" begin
@@ -207,14 +209,14 @@ end
 
     @test all(
         name -> !occursin(r"cumulative|overlap", lowercase(String(name))),
-        keys(EventMap.fn),
+        keys(EventMap.fn)
     )
     @test all(
         operation -> !occursin(
             r"cumulative|overlap",
-            lowercase(string(CompositionalNetworks.codegen_ast(operation))),
+            lowercase(string(CompositionalNetworks.codegen_ast(operation)))
         ),
-        EventMap.fnexprs,
+        EventMap.fnexprs
     )
 end
 
@@ -226,12 +228,12 @@ end
         parameters = [:pair_vars, :op, :val, :numvars, :dom_size],
         layers = [CN.EventMap, CN.SegmentMap, CN.Arithmetic,
             CN.Aggregation, CN.Comparison],
-        connection = UInt32.(1:5),
+        connection = UInt32.(1:5)
     )
     fill!(network.weights.parent, false)
     operations = (
         (:weighted_interval_segments,), (:loads,), (:sum,), (:maximum,),
-        (:var_minus_val,),
+        (:var_minus_val,)
     )
     let offset = 0
         for (layer, selected) in zip(network.layers, operations)
@@ -244,25 +246,24 @@ end
     end
     @test CN.check_weights_validity(network, network.weights)
     @test CN.code(network, :maths; name = "penalty") ==
-        "penalty(x) = var_minus_val(maximum(loads(weighted_interval_segments(x))))"
+          "penalty(x) = var_minus_val(maximum(loads(weighted_interval_segments(x))))"
 
     compiled = first(CN.compose(network; name = :weighted_interval_residual_test))
     task_sets = (
         [2 2 1; 2 1 2],
         [0 3 1; 5 2 4],
-        [1 1 1; 1 3 2],
+        [1 1 1; 1 3 2]
     )
     for pair_vars in task_sets, capacity in 0:7,
         assignment in Iterators.product(ntuple(_ -> 0:4, 3)...)
-
         origins = collect(assignment)
         maximum_load = 0
         for time in minimum(origins):(maximum(origins .+ pair_vars[1, :]) - 1)
             load = sum(
                 (
                     pair_vars[2, task]
-                    for task in eachindex(origins)
-                    if origins[task] <= time < origins[task] + pair_vars[1, task]
+                for task in eachindex(origins)
+                if origins[task] <= time < origins[task] + pair_vars[1, task]
                 );
                 init = 0)
             maximum_load = max(maximum_load, load)
@@ -297,7 +298,7 @@ end
     linear = select!(CN.ICN(; parameters, layers, connection = UInt32.(1:5)),
         (
             (:weighted_interval_segments,), (:widths, :condition_residuals),
-            (:product,), (:sum,), (:id,),
+            (:product,), (:sum,), (:id,)
         ))
     @test CN.check_weights_validity(linear, linear.weights)
     @test occursin("weighted_interval_segments", CN.code(linear, :maths))
@@ -306,15 +307,14 @@ end
     task_sets = ([2 2 1; 2 1 2], [0 3 1; 5 2 4], [1 1 1; 1 3 2])
     for pair_vars in task_sets, capacity in 0:7,
         assignment in Iterators.product(ntuple(_ -> 0:4, 3)...)
-
         origins = collect(assignment)
         expected_linear = 0.0
         for time in minimum(origins):(maximum(origins .+ pair_vars[1, :]) - 1)
             load = sum(
                 (
                     pair_vars[2, task]
-                    for task in eachindex(origins)
-                    if origins[task] <= time < origins[task] + pair_vars[1, task]
+                for task in eachindex(origins)
+                if origins[task] <= time < origins[task] + pair_vars[1, task]
                 );
                 init = 0)
             residual = max(0, load - capacity)
