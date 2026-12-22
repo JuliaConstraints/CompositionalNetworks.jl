@@ -61,19 +61,19 @@ function _primitive_record_index(index::Integer)
     return _record_constant(index)
 end
 _primitive_record_index(::Colon) = Dict{String, Any}("type" => "colon")
-_primitive_record_index(index::Vector{Int64}) = _record_constant(index)
-function _primitive_record_index(index::UnitRange{Int64})
+_primitive_record_index(index::Vector{<:Union{Int32, Int64}}) = _record_constant(index)
+function _primitive_record_index(index::UnitRange{<:Union{Int32, Int64}})
     return Dict{String, Any}(
         "type" => "unit_range", "first" => first(index), "last" => last(index)
     )
 end
-function _primitive_record_index(index::StepRange{Int64, Int64})
+function _primitive_record_index(index::StepRange{T, T}) where {T <: Union{Int32, Int64}}
     return Dict{String, Any}(
         "type" => "step_range", "first" => first(index),
         "step" => step(index), "last" => last(index)
     )
 end
-function _primitive_record_index(index::Base.OneTo{Int64})
+function _primitive_record_index(index::Base.OneTo{<:Union{Int32, Int64}})
     Dict{String, Any}("type" => "one_to", "last" => last(index))
 end
 function _primitive_record_index(index::Tuple)
@@ -122,7 +122,7 @@ function _primitive_record_restore_index(value)
         return Tuple([_primitive_record_restore_index(item) for item in items])
     end
     index = _restore_constant(data)
-    index isa Int64 || index isa Vector{Int64} ||
+    index isa Union{Int32, Int64, Vector{Int32}, Vector{Int64}} ||
         throw(ArgumentError("unsupported primitive index tag: $tag"))
     return index
 end

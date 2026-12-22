@@ -325,6 +325,7 @@ end
 function _record_type_tag(::Type{T}) where {T}
     T === Any && return "any"
     T === Bool && return "bool"
+    T === Int32 && return "int32"
     T === Int64 && return "int64"
     T === Float64 && return "float64"
     T === String && return "string"
@@ -336,6 +337,7 @@ end
 function _record_type_from_tag(tag)
     tag == "any" && return Any
     tag == "bool" && return Bool
+    tag == "int32" && return Int32
     tag == "int64" && return Int64
     tag == "float64" && return Float64
     tag == "string" && return String
@@ -345,6 +347,7 @@ function _record_type_from_tag(tag)
 end
 
 _record_constant(value::Bool) = Dict{String, Any}("type" => "bool", "value" => value)
+_record_constant(value::Int32) = Dict{String, Any}("type" => "int32", "value" => Int64(value))
 _record_constant(value::Int64) = Dict{String, Any}("type" => "int64", "value" => value)
 function _record_constant(value::Float64)
     isfinite(value) ||
@@ -454,12 +457,16 @@ function _restore_constant(value)
     elseif tag == "nothing"
         _record_exact_keys(data, ("type",), "nothing constant")
         return nothing
-    elseif tag in ("bool", "int64", "float64", "string", "symbol")
+    elseif tag in ("bool", "int32", "int64", "float64", "string", "symbol")
         _record_exact_keys(data, ("type", "value"), "scalar constant")
         item = data["value"]
         if tag == "bool"
             item isa Bool || throw(ArgumentError("Boolean constant has the wrong type"))
             return item
+        elseif tag == "int32"
+            item isa Int64 && typemin(Int32) <= item <= typemax(Int32) ||
+                throw(ArgumentError("invalid Int32 constant"))
+            return Int32(item)
         elseif tag == "int64"
             item isa Int64 || throw(ArgumentError("Int64 constant has the wrong type"))
             return item

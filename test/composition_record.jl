@@ -28,6 +28,8 @@ end
 @testset "Composition records round-trip through TOML" begin
     constants = Dict{Symbol, Any}(
         :integer => Int64(4),
+        :small => typemin(Int32),
+        :small_vector => Int32[0, typemax(Int32)],
         :float => 2.5,
         :bool => true,
         :string => "x",
@@ -52,6 +54,8 @@ end
     @test restored isa Composition
     @test composition_record(restored) == record
     @test isequal(restored.network.constants, constants)
+    @test restored.network.constants[:small] === typemin(Int32)
+    @test restored.network.constants[:small_vector] isa Vector{Int32}
     @test symbols(restored; simplified = false) == symbols(compiled; simplified = false)
     @test composition_workspace_requirements(restored, 4) ==
           composition_workspace_requirements(compiled, 4)

@@ -58,7 +58,7 @@ closures, tasks, workspaces, caches or other opaque objects. Unknown fields,
 versions, layers, operations, inconsistent weights or parameters, and malformed
 constants throw `ArgumentError`.
 
-Constants support tagged `Bool`, `Int64`, finite `Float64`, `String`, `Symbol`
+Constants support tagged `Bool`, `Int32`, `Int64`, finite `Float64`, `String`, `Symbol`
 and `Nothing` values, plus tuples, named tuples, vectors and dictionaries whose
 declared key/element types are those scalar types or `Any`. Functions, ranges,
 other numeric/container types and non-finite floats are refused rather than
