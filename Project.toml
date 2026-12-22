@@ -1,7 +1,7 @@
 name = "CompositionalNetworks"
 uuid = "4b67e4b5-442d-4ef5-b760-3f5df3a57537"
 authors = ["Jean-François Baffier"]
-version = "0.6.1"
+version = "1.0.0"
 
 [deps]
 ConstraintCommons = "e37357d9-0691-492f-a822-e5ea6a920954"
@@ -13,41 +13,51 @@ JuliaFormatter = "98e50ef6-434e-11e9-1051-2b60c6c9e899"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
-Unrolled = "9602ed7d-8fef-5bc8-8597-8f21381861e8"
 
 [weakdeps]
 Evolutionary = "86b6b26d-c046-49b6-aa0b-5f0f74682bd6"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 LocalSearchSolvers = "2b10edaa-728d-4283-ac71-07e312d6ccf3"
 
 [extensions]
 GeneticExt = "Evolutionary"
+JuMPExactExt = "JuMP"
 LocalSearchSolversExt = "LocalSearchSolvers"
 
 [compat]
-LocalSearchSolvers = "0.4"
-Evolutionary = "0.11"
-ConstraintCommons = "0.3"
-ConstraintDomains = "0.4"
+Aqua = "0.8"
+ExplicitImports = "1"
+HiGHS = "1"
+Test = "1"
+TestItemRunner = "1"
+LocalSearchSolvers = "1"
+Evolutionary = "0.11, 0.12"
+JuMP = "1"
+ConstraintCommons = "1"
+ConstraintDomains = "1"
 Dictionaries = "0.4"
 Distances = "0.10"
 ExproniconLite = "0.10"
 JuliaFormatter = "2"
-OrderedCollections = "1"
+JET = "0.9, 0.10, 0.11, 0.12, 0.13"
+OrderedCollections = "1, 2"
 Random = "1"
+Serialization = "1"
+TOML = "1"
 TestItems = "1"
-Unrolled = "0.1"
-julia = "1.10"
+julia = "1.12"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Evolutionary = "86b6b26d-c046-49b6-aa0b-5f0f74682bd6"
-LocalSearchSolvers = "2b10edaa-728d-4283-ac71-07e312d6ccf3"
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
-Memoization = "6fafb56a-5788-4b4e-91ca-c0cea6611c73"
+Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
-ThreadPools = "b189fb0b-2eb5-4ed4-bc0c-d34c51242431"
 
 [targets]
 test = [
@@ -55,9 +65,10 @@ test = [
     "ExplicitImports",
     "JET",
     "Evolutionary",
-    "LocalSearchSolvers",
-    "Memoization",
+    "HiGHS",
+    "JuMP",
+    "Serialization",
+    "TOML",
     "Test",
     "TestItemRunner",
-    "ThreadPools",
 ]

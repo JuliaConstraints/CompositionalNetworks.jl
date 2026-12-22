@@ -62,3 +62,26 @@ Contributions to this package are more than welcome and can be arbitrarily, and 
 
 ### Contact
 Do not hesitate to contact me (@azzaare) or other members of JuliaConstraints on GitHub (file an issue), the julialang discourse forum, the julialang slack channel, the julialang zulip server, or the Human of Julia (HoJ) discord server.
+
+## LocalSearchSolvers integration tests
+
+The default `Pkg.test()` suite runs without LocalSearchSolvers. The optional
+solver depends on CompositionalNetworks, so requiring it in the default test
+environment would tie each release to an already published solver version.
+
+Run the dedicated **LocalSearchSolvers integration** workflow from GitHub
+Actions once compatible versions are available. To run the same tests locally,
+start Julia from this checkout with `julia --startup-file=no --project=@temp`.
+
+```julia
+using Pkg
+Pkg.develop(path=pwd())
+Pkg.add(["ConstraintDomains", "LocalSearchSolvers", "TestItemRunner"])
+include("test/local_search_solvers.jl")
+```
+
+For unreleased versions, develop compatible local checkouts together in a
+temporary environment before running the final `include`. The integration
+target checks extension activation and requires passing assertions from the
+items tagged `:local_search_solvers`. It covers ordinary, composed and
+expression-view networks.

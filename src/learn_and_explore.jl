@@ -1,12 +1,32 @@
+"""
+    generate_configurations(concept, domains::Vector{<:DiscreteDomain}; parameters...)
+
+Explore the supplied domains using ConstraintDomains' Boolean concept callback
+and return a set of labelled `Solution`/`NonSolution` configurations. Collect each
+explored assignment into its own vector. Exploration callback errors propagate;
+this helper adds no independent time/sample bound to the domain explorer.
+"""
 function generate_configurations(
         concept::Function,
         domains::Vector{<:DiscreteDomain};
         parameters...
 )::Configurations
     output = explore(domains, concept; parameters...)
-    Set([Solution.(collect.(output[1]))..., NonSolution.(collect.(output[2]))...])
+    return Set([Solution.(collect.(output[1]))..., NonSolution.(collect.(output[2]))...])
 end
 
+"""
+    explore_learn(domains, concept, optimizer_config; icn=ICN(...),
+        configurations=nothing, metric_function=[hamming, manhattan],
+        candidate_observer=nothing, parameters...)
+
+Generate labelled configurations when absent, set the network's `dom_size` and
+`numvars` constants from the domains, and call the selected learning backend.
+Return the backend's `network => validity` result. Supplied configurations are
+used without relabelling; the network/constants and backend telemetry may mutate.
+Empty domains fail the maximum-domain calculation. Forward the candidate observer
+and concept parameters; no additional backend is selected implicitly.
+"""
 function explore_learn(
         domains::Vector{<:DiscreteDomain},
         concept::Function,
@@ -14,6 +34,7 @@ function explore_learn(
         icn = ICN(; parameters = [:dom_size, :num_variables]),
         configurations = nothing,
         metric_function = [hamming, manhattan],
+        candidate_observer = nothing,
         parameters...
 ) where {T <: AbstractOptimizer}
     #=
@@ -56,6 +77,7 @@ function explore_learn(
         configurations,
         metric_function,
         optimizer_config;
+        candidate_observer,
         icn.constants...,
         parameters...
     )

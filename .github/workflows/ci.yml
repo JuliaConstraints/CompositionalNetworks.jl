@@ -30,7 +30,7 @@ jobs:
         #
         # julia  -e 'using Pkg; Pkg.add(PackageSpec(name="JuliaFormatter", version="0.13.0"))'
         run: |
-          julia  -e 'using Pkg; Pkg.add(PackageSpec(name="JuliaFormatter", version="1.0.50"))'
+          julia  -e 'using Pkg; Pkg.add(PackageSpec(name="JuliaFormatter", version="2.15.0"))'
           julia  -e 'using JuliaFormatter; format(".", verbose=true)'
       - name: Format check
         run: |
@@ -50,9 +50,8 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - "lts" # automatically expands to the latest LTS release of Julia
+          - "1.12"
           - "1" # automatically expands to the latest stable 1.x release of Julia
-          - "pre" # automatically expands to the latest pre-release of Julia
         os:
           - ubuntu-latest
         arch:

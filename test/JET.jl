@@ -1,3 +1,8 @@
 @testset "Code linting (JET.jl)" begin
-    JET.test_package(CompositionalNetworks; target_defined_modules = true)
+    if pkgversion(JET) < v"0.12"
+        JET.test_package(CompositionalNetworks; target_defined_modules = true)
+    else
+        JET.test_package(CompositionalNetworks;
+            target_modules = (CompositionalNetworks,))
+    end
 end
