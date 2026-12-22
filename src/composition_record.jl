@@ -347,7 +347,9 @@ function _record_type_from_tag(tag)
 end
 
 _record_constant(value::Bool) = Dict{String, Any}("type" => "bool", "value" => value)
-_record_constant(value::Int32) = Dict{String, Any}("type" => "int32", "value" => Int64(value))
+function _record_constant(value::Int32)
+    Dict{String, Any}("type" => "int32", "value" => Int64(value))
+end
 _record_constant(value::Int64) = Dict{String, Any}("type" => "int64", "value" => value)
 function _record_constant(value::Float64)
     isfinite(value) ||
