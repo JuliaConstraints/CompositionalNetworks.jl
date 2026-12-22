@@ -1,31 +1,31 @@
+"""
+    Aggregation
+
+Mutex vector-to-scalar catalogue: sum, element/zero/positive/predicate counts,
+maximum/minimum, first-or-zero, argmin/argmax and explicit-index access. Empty
+maximum and minimum both return `typemax(eltype(x))`; empty first returns scalar
+zero and empty argmin/argmax return index 0. `:at` uses ordinary checked indexing.
+These actual sentinel policies may differ from Base extrema identities; callers
+must compose appropriate comparison/validity semantics. Access operations via `fn`.
+"""
 const Aggregation = LayerCore(
     :Aggregation,
     true,
-    (:(AbstractVector{<:Real}),) => T where {T <: Real},
+    (:(AbstractVector),) => Real,
     (
         sum = :((x) -> sum(x)),
+        count_elements = :((x) -> length(x)),
+        count_zero = :((x) -> count(iszero, x)),
         count_positive = :((x) -> count(i -> i > 0, x)),
         count_op_val = :((x; val, op) -> count(i -> op(i, val), x)),
         maximum = :((x) -> isempty(x) ? typemax(eltype(x)) : maximum(x)),
-        minimum = :((x) -> isempty(x) ? typemax(eltype(x)) : minimum(x))
+        minimum = :((x) -> isempty(x) ? typemax(eltype(x)) : minimum(x)),
+        first_or_zero = :((x) -> isempty(x) ? zero(eltype(x)) : first(x)),
+        argmin = :((x) -> isempty(x) ? 0 : argmin(x)),
+        argmax = :((x) -> isempty(x) ? 0 : argmax(x)),
+        at = :((x; id) -> x[id])
     )
 )
-
-# SECTION - Docstrings to put back/update
-"""
-    ag_sum(x)
-Aggregate through `+` a vector into a single scalar.
-"""
-
-"""
-    ag_count_positive(x)
-Count the number of strictly positive elements of `x`.
-"""
-
-"""
-    aggregation_layer()
-Generate the layer of aggregations of the ICN. The operations are mutually exclusive, that is only one will be selected.
-"""
 
 ## SECTION - Test Items
 # @testitem "Aggregation Layer" tags = [:aggregation, :layer] begin

@@ -1,0 +1,101 @@
+schema_version = "perfchecker-scenario-catalog/1"
+root = "."
+
+[[scenarios]]
+id = "excess-single"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "single"
+family = 1
+
+[[scenarios]]
+id = "excess-double"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "double"
+family = 1
+
+[[scenarios]]
+id = "excess-update"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "update"
+family = 1
+
+[[scenarios]]
+id = "distinct-single"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "single"
+family = 2
+
+[[scenarios]]
+id = "distinct-double"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "double"
+family = 2
+
+[[scenarios]]
+id = "distinct-update"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "update"
+family = 2
+
+[[scenarios]]
+id = "filtered-single"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "single"
+family = 3
+
+[[scenarios]]
+id = "filtered-double"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "double"
+family = 3
+
+[[scenarios]]
+id = "filtered-update"
+source = "frequency.jl"
+factory = "FrequencyCases.make_case"
+requirements = ["CompositionalNetworks"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+operation = "update"
+family = 3
