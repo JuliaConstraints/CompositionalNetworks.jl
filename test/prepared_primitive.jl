@@ -134,3 +134,12 @@ end
         @test occursin("unsupported", lowercase(documentation))
     end
 end
+
+@testset "Mixed signatures with and without event operators" begin
+    CN = CompositionalNetworks
+    parameters = (; a = [2 3 5; 4 1 1], b = 5, v = [1, -1, 2])
+    @test !CN.event_signature_supported(parameters)
+    network = CN.learnable_atomic_composition(parameters)
+    @test network.choices.route == (:scoped, :aggregate, :local)
+    @test CN.event_signature_supported((; parameters..., op = (<=)))
+end

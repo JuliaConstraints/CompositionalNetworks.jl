@@ -4,6 +4,9 @@ const EventICN = PrimitiveICN{:event}
 const DecodedEventICN = DecodedPrimitiveICN{:event}
 
 function _event_condition_options(parameters)
+    # Julia 1.14-rc1 can fail during inference of the nested generator when
+    # the signature contains no operator. No condition is possible in that case.
+    any(value -> value isa Function, values(parameters)) || return ()
     return Tuple((ParameterReference(operator), ParameterReference(target))
     for (operator, op) in pairs(parameters) if op isa Function
     for (target, val) in pairs(parameters)
